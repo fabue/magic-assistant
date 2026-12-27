@@ -18,8 +18,9 @@ function preference(p: SourcePrinting): number {
   if (p.lang === "en") score += 16;
   if (p.images.front) score += 8;
   if (p.setType !== "memorabilia") score += 4;
-  if (p.plain) score += 2;
-  if (!p.promo && p.setType !== "promo") score += 1;
+  // "Box" sets include Secret Lair, whose artistic versions can be hard to read.
+  if (!p.promo && p.setType !== "promo" && p.setType !== "box") score += 2;
+  if (p.plain) score += 1;
   return score * 1e8 + Number(p.released.replaceAll("-", ""));
 }
 

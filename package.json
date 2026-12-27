@@ -1,0 +1,37 @@
+{
+  "name": "magic-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "vite build && npm run serve",
+    "serve": "node --disable-warning=ExperimentalWarning --import tsx server/main.ts",
+    "dev": "concurrently -k -n server,web \"node --disable-warning=ExperimentalWarning --import tsx --watch server/main.ts\" \"vite\"",
+    "update-cards": "node --disable-warning=ExperimentalWarning --import tsx server/update-cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build",
+    "compare": "node --disable-warning=ExperimentalWarning --import tsx scripts/compare-with-scryfall.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "hono": "^5.0.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

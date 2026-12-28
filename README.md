@@ -24,6 +24,9 @@ Open **Filters** to build a search, or type one:
 f:commander mv<=2 (t:artifact or t:creature) -t:equipment r:mythic otag:draw-engine
 ```
 
+**Explore** helps if you don't know what to look for. Pick a goal, such as "Draw more cards", see example cards, and add
+or exclude kinds of cards from your search.
+
 **Syntax** on the site lists the most useful filters. `otag:` finds cards by what they do, using tags from the Scryfall
 community.
 
@@ -43,6 +46,7 @@ two-sided card at a time.
 - `server/model.ts` is our own card format. `server/sources/` translates a data source into it. To add another source,
   implement `CardSource`; nothing else depends on Scryfall's format, except the request headers for images.
 - `server/query/` turns a query into SQL.
+- `server/goals.ts` holds the goals on the Explore page and the plain names of their tags.
 - `web/` is the React website.
 - `data/` holds the database and downloaded images. You can delete it at any time.
 

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Status, UpdateProgress } from "../shared/types.ts";
-import { openDatabase } from "./db.ts";
+import { openDatabase, SCHEMA_VERSION } from "./db.ts";
 import { importCards } from "./import.ts";
 import type { CardSource } from "./model.ts";
 
@@ -21,7 +21,15 @@ export class CardStore {
     mkdirSync(folder, { recursive: true });
     this.file = join(folder, "cards.db");
     this.source = source;
-    if (existsSync(this.file)) this.db = openDatabase(this.file);
+    this.open();
+  }
+
+  /** Ignores a database that was made by a different version of this site. */
+  private open(): void {
+    if (!existsSync(this.file)) return;
+    const db = openDatabase(this.file);
+    if (db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()?.value === SCHEMA_VERSION) this.db = db;
+    else db.close();
   }
 
   status(): Status {
@@ -57,7 +65,7 @@ export class CardStore {
       rmSync(next, { force: true });
       this.progress = { running: false, step: "", error: error instanceof Error ? error.message : String(error) };
     } finally {
-      if (!this.db && existsSync(this.file)) this.db = openDatabase(this.file);
+      if (!this.db) this.open();
     }
   }
 }

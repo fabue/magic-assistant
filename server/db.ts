@@ -1,6 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { withTilde } from "./text.ts";
 
+/** Raise this when the tables change. Older databases are then downloaded again. */
+export const SCHEMA_VERSION = "2";
+
 const SCHEMA = `
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 
@@ -71,8 +74,14 @@ CREATE TABLE legalities (
 
 CREATE TABLE tags (
   id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, label TEXT NOT NULL,
-  description TEXT, cards INTEGER NOT NULL
+  description TEXT, cards INTEGER NOT NULL,
+  /* The most popular cards with this tag, as a JSON list of cards.id. */
+  examples TEXT NOT NULL DEFAULT '[]'
 );
+CREATE TABLE tag_parents (
+  tag INTEGER NOT NULL REFERENCES tags(id), parent INTEGER NOT NULL REFERENCES tags(id),
+  PRIMARY KEY (tag, parent)
+) WITHOUT ROWID;
 CREATE TABLE tag_names (name TEXT PRIMARY KEY, tag INTEGER NOT NULL REFERENCES tags(id)) WITHOUT ROWID;
 /* "direct" is 0 if the card only has the tag through one of its child tags. */
 CREATE TABLE card_tags (
@@ -87,6 +96,7 @@ CREATE TABLE rulings (card INTEGER NOT NULL REFERENCES cards(id), date TEXT NOT 
 export const INDEXES = `
 CREATE INDEX prints_by_card ON prints(card);
 CREATE INDEX prints_by_set ON prints(set_code);
+CREATE INDEX tags_by_parent ON tag_parents(parent);
 CREATE INDEX tags_by_card ON card_tags(card);
 CREATE INDEX legalities_by_card ON legalities(card);
 CREATE INDEX rulings_by_card ON rulings(card);

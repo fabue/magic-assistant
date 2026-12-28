@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { withTilde } from "./text.ts";
 
 /** Raise this when the tables change. Older databases are then downloaded again. */
-export const SCHEMA_VERSION = "2";
+export const SCHEMA_VERSION = "3";
 
 const SCHEMA = `
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
@@ -87,6 +87,12 @@ CREATE TABLE tag_names (name TEXT PRIMARY KEY, tag INTEGER NOT NULL REFERENCES t
 CREATE TABLE card_tags (
   tag INTEGER NOT NULL REFERENCES tags(id), card INTEGER NOT NULL REFERENCES cards(id),
   direct INTEGER NOT NULL, PRIMARY KEY (tag, card)
+) WITHOUT ROWID;
+
+/* Cards that mention a theme. "relies" is 1 if they also need a deck built around it. */
+CREATE TABLE card_themes (
+  theme TEXT NOT NULL, card INTEGER NOT NULL REFERENCES cards(id), relies INTEGER NOT NULL,
+  PRIMARY KEY (theme, card)
 ) WITHOUT ROWID;
 
 CREATE TABLE rulings (card INTEGER NOT NULL REFERENCES cards(id), date TEXT NOT NULL, text TEXT NOT NULL);

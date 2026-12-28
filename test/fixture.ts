@@ -81,7 +81,7 @@ export const GROUP_CARDS: RawCard[] = [
   land("islander-land", "Land", "{T}: Add {U}.\n{2}: This land becomes a 2/2 Human creature until end of turn. It's still a land."),
 ];
 
-const tag = (id: string, cardIds: string[], more: Partial<SourceTag> = {}): SourceTag =>
+export const tag = (id: string, cardIds: string[], more: Partial<SourceTag> = {}): SourceTag =>
   ({ id, slug: id, label: id.replaceAll("-", " "), description: null, parentIds: [], aliases: [], cardIds, ...more });
 
 export const TAGS: SourceTag[] = [
@@ -89,7 +89,7 @@ export const TAGS: SourceTag[] = [
   tag("card-advantage", ["orb"]),
 ];
 
-export function release(cards = CARDS, date = "2026-01-01T00:00:00Z"): CardRelease {
+export function release(cards = CARDS, date = "2026-01-01T00:00:00Z", tags = TAGS): CardRelease {
   return {
     date,
     async *printings() {
@@ -98,7 +98,7 @@ export function release(cards = CARDS, date = "2026-01-01T00:00:00Z"): CardRelea
         if (printing) yield printing;
       }
     },
-    async *tags() { yield* TAGS; },
+    async *tags() { yield* tags; },
     async *rulings() { yield { cardId: "duke", date: "2021-02-03", text: "It really can't." }; },
   };
 }

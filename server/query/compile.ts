@@ -6,6 +6,7 @@ import { tagName } from "../import.ts";
 import { RARITIES } from "../model.ts";
 import { normalizeName, normalizeText } from "../text.ts";
 import { GROUPS } from "./groups.ts";
+import { findTheme } from "../themes.ts";
 import { parseQuery, QueryError, type Node, type Operator } from "./parse.ts";
 
 type Value = string | number;
@@ -93,7 +94,7 @@ function compare(expression: string, operator: Operator, value: Value): Conditio
 const EQUALITY_ONLY = new Set([
   "name", "n", "t", "type", "o", "oracle", "text", "fo", "fulloracle", "ft", "flavor", "a", "artist",
   "kw", "keyword", "produces", "s", "set", "e", "edition", "st", "settype", "game",
-  "f", "format", "legal", "banned", "restricted", "otag", "oracletag", "function", "is", "has", "not",
+  "f", "format", "legal", "banned", "restricted", "otag", "oracletag", "function", "theme", "mentions", "is", "has", "not",
 ]);
 
 function requireEquals({ key, operator, value }: Filter): void {
@@ -189,6 +190,16 @@ export function compileQuery(db: DatabaseSync, query: string): CompiledQuery {
     const count = compare(`devotion(c.mana_cost, '${colors[1]}${colors[2] ?? ""}')`, operator, symbols.length);
     // Only permanents add to devotion.
     return sql(`(NOT (${frontType("instant")} OR ${frontType("sorcery")}) AND ${count.sql})`, ...count.params);
+  }
+
+  function theme(filter: Filter): Condition {
+    const found = findTheme(filter.value.toLowerCase());
+    if (!found) {
+      result.warnings.push(`There is no theme called "${filter.value}".`);
+      return NOTHING;
+    }
+    const level = filter.key === "theme" ? " AND relies = 1" : "";
+    return sql(`c.id IN (SELECT card FROM card_themes WHERE theme = ?${level})`, found.id);
   }
 
   function mana(filter: Filter): Condition {
@@ -287,6 +298,7 @@ export function compileQuery(db: DatabaseSync, query: string): CompiledQuery {
         return legality(filter, ["banned"]);
       case "restricted": return legality(filter, ["restricted"]);
       case "otag": case "oracletag": case "function": return tag(filter);
+      case "theme": case "mentions": return theme(filter);
       case "is": case "has": case "not": {
         if (/^(token|extra)$/i.test(value)) includeExtras = true;
         const condition = Object.hasOwn(IS, value.toLowerCase()) ? IS[value.toLowerCase()] : undefined;

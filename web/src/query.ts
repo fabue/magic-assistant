@@ -21,6 +21,19 @@ export function splitTerms(query: string): string[] {
   return term ? [...terms, term] : terms;
 }
 
+/** Matches "-theme:typal" and "-(theme:typal -otag:typal-elf)". */
+const LEFT_OUT_THEME = /^-\(?(?:theme|mentions)[:=]/i;
+
+/** The query for the cards that a search hides because of its themes. Null if it hides none. */
+export function leftOutQuery(query: string): string | null {
+  const terms = splitTerms(query);
+  const themes = terms.filter((term) => LEFT_OUT_THEME.test(term)).map((term) => term.slice(1));
+  // In "a or b -theme:typal", the theme is only left out of "b", so there is no simple answer.
+  if (themes.length === 0 || terms.some((term) => /^or$/i.test(term))) return null;
+  const rest = terms.filter((term) => !LEFT_OUT_THEME.test(term));
+  return [...rest, themes.length > 1 ? `(${themes.join(" or ")})` : themes[0]].join(" ");
+}
+
 export type TagState = "included" | "excluded" | null;
 
 export function tagState(query: string, slug: string): TagState {

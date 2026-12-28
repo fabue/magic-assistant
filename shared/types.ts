@@ -70,6 +70,14 @@ export interface TagSuggestion {
   cards: number;
 }
 
+/** Something a deck can be built around, so cards that rely on it can be left out. */
+export interface Theme {
+  id: string;
+  title: string;
+  /** Parts of the theme that can be kept while the rest is left out, such as one creature type. */
+  keep: { slug: string; label: string }[];
+}
+
 export interface ExampleCard {
   id: string;
   printId: string;

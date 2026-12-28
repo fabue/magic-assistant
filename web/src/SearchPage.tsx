@@ -3,6 +3,7 @@ import type { CardSummary, SearchResponse, SortDirection, SortKey } from "../../
 import { search } from "./api.ts";
 import { CardImage, formatEur } from "./CardImage.tsx";
 import { FilterPanel } from "./FilterPanel.tsx";
+import { leftOutQuery } from "./query.ts";
 import { exploreUrl, followLink, navigate, searchUrl } from "./router.ts";
 import { SyntaxHelp } from "./SyntaxHelp.tsx";
 
@@ -67,7 +68,7 @@ export function SearchPage({ params, dataDate, totalCards }: {
       {panel === "help" && <SyntaxHelp onTry={run} />}
 
       {query ? (
-        <Results key={`${params}|${dataDate}`} query={query} order={order} direction={direction}>
+        <Results key={`${params}|${dataDate}`} query={query} order={order} direction={direction} onShow={(text) => go({ q: text })}>
           <label>
             Sort by{" "}
             <select value={order} onChange={(event) => go({ order: event.target.value, dir: null })}>
@@ -98,8 +99,8 @@ export function SearchPage({ params, dataDate, totalCards }: {
   );
 }
 
-function Results({ query, order, direction, children }: {
-  query: string; order: SortKey; direction: SortDirection; children: React.ReactNode;
+function Results({ query, order, direction, onShow, children }: {
+  query: string; order: SortKey; direction: SortDirection; onShow: (query: string) => void; children: React.ReactNode;
 }) {
   const [pages, setPages] = useState<SearchResponse[]>([]);
   const [wanted, setWanted] = useState(1);
@@ -123,6 +124,7 @@ function Results({ query, order, direction, children }: {
     <section aria-label="Results">
       <div className="toolbar">
         <h1 role="status">{first.total === 1 ? "1 card" : `${first.total.toLocaleString("en")} cards`}</h1>
+        <LeftOut query={query} onShow={onShow} />
         <div className="sorting">{children}</div>
       </div>
       {first.warnings.map((warning) => <p key={warning} className="notice">{warning}</p>)}
@@ -137,6 +139,25 @@ function Results({ query, order, direction, children }: {
         </button>
       )}
     </section>
+  );
+}
+
+/** Says how many cards a theme hides, because a wrongly hidden card would otherwise go unnoticed. */
+function LeftOut({ query, onShow }: { query: string; onShow: (query: string) => void }) {
+  const hidden = leftOutQuery(query);
+  const [total, setTotal] = useState(0);
+  useEffect(() => {
+    if (!hidden) return;
+    const controller = new AbortController();
+    search({ q: hidden }, controller.signal).then((response) => setTotal(response.total)).catch(() => { /* Only extra information. */ });
+    return () => controller.abort();
+  }, [hidden]);
+  if (!hidden || total === 0) return null;
+  return (
+    <p className="left-out">
+      {total === 1 ? "1 card" : `${total.toLocaleString("en")} cards`} left out{" "}
+      <button type="button" className="link-button" onClick={() => onShow(hidden)}>{total === 1 ? "Show it" : "Show them"}</button>
+    </p>
   );
 }
 

@@ -4,6 +4,7 @@ import type { ImageCache } from "./images.ts";
 import { getCard, imageUrl, isSortKey, searchCards, suggestTags } from "./search.ts";
 import { QueryError } from "./query/parse.ts";
 import type { CardStore } from "./store.ts";
+import { listThemes } from "./themes.ts";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -52,6 +53,8 @@ export function createApp(store: CardStore, images: ImageCache): Hono {
   });
 
   app.get("/api/tags", (c) => c.json(suggestTags(store.db!, c.req.query("q") ?? "")));
+
+  app.get("/api/themes", (c) => c.json(listThemes(store.db!)));
 
   app.get("/api/explore", (c) => c.json(exploreGoals(store.db!)));
   app.get("/api/explore/goal/:id", (c) => {

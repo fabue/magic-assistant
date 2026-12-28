@@ -68,6 +68,9 @@ legend { padding: 0; margin-bottom: .35rem; }
 .choice input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
 .field { display: grid; gap: .35rem; min-width: 0; }
 .field input, .field select { font-weight: 400; width: 100%; min-width: 0; }
+.leave-out-theme { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .5rem .75rem; }
+.leave-out-theme + .leave-out-theme { margin-top: .75rem; }
+.leave-out-theme .tags { grid-column: 1 / -1; }
 .field-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; align-items: end; }
 .panel-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .panel-actions output { flex: 1 1 18rem; color: var(--muted); font-size: .9rem; }
@@ -88,6 +91,7 @@ tr.selected { background: var(--raised); }
 .code-button { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .875rem; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin: .75rem 0 1rem; }
+.toolbar .left-out { margin: 0 auto 0 0; font-size: .9rem; }
 .toolbar h1 { font-size: 1.15rem; margin: 0; }
 .sorting { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; color: var(--muted); font-size: .9rem; }
 .sorting select { color: var(--text); }

@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { colorMask } from "./colors.ts";
 import { createDatabase, INDEXES, SCHEMA_VERSION } from "./db.ts";
 import { RARITIES, type CardRelease, type SourcePrinting, type SourceTag } from "./model.ts";
+import { importThemes } from "./themes.ts";
 import { normalizeName, normalizeText, withoutReminders } from "./text.ts";
 
 /** Reads "3" as 3 and "1+*" as 1. Returns null if the card has no such value. */
@@ -111,6 +112,7 @@ export async function importCards(
     const tags: SourceTag[] = [];
     for await (const tag of release.tags()) tags.push(tag);
     importTags(db, tags, (cardId) => cards.get(cardId)?.id);
+    importThemes(db);
 
     onStep("Reading rulings");
     const insertRuling = insertInto(db, "rulings", ["card", "date", "text"]);

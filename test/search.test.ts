@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { openDatabase } from "../server/db.ts";
 import { importCards } from "../server/import.ts";
 import { getCard, searchCards, suggestTags } from "../server/search.ts";
-import { release, temporaryFolder } from "./fixture.ts";
+import { GROUP_CARDS, release, temporaryFolder } from "./fixture.ts";
 
 let db: DatabaseSync;
 beforeAll(async () => {
@@ -12,6 +12,14 @@ beforeAll(async () => {
   await importCards(path, release());
   db = openDatabase(path);
 });
+
+let groups: DatabaseSync;
+beforeAll(async () => {
+  const path = join(temporaryFolder(), "cards.db");
+  await importCards(path, release(GROUP_CARDS));
+  groups = openDatabase(path);
+});
+const groupIds = (query: string) => searchCards(groups, { query }).cards.map((card) => card.id).sort();
 
 const ids = (query: string) => searchCards(db, { query }).cards.map((card) => card.id).sort();
 const ALL = ["duke", "orb", "outlaw", "scribe", "shore", "sword", "wary"];
@@ -96,6 +104,39 @@ test("warns about unknown tags and formats", () => {
   expect(searchCards(db, { query: "f:nope" }).warnings).toEqual(['There is no format called "nope".']);
 });
 
+describe("types", () => {
+  test.each<[string, string[]]>([
+    ["t:rat", ["rat"]],
+    ["-t:rat t:creature", ["islander", "pirate", "twin"]],
+    ["t:pira", ["pirate"]],
+    ["t:urza", ["mine"]],
+    ["t:art", ["joke", "relic"]],
+    ["t:plane", ["plane"]],
+  ])("%s", (query, expected) => expect(groupIds(query)).toEqual(expected));
+});
+
+describe("groups of cards", () => {
+  test.each<[string, string[]]>([
+    ["is:shockland", ["shock"]],
+    ["is:dual", ["dual"]],
+    ["is:slowland", ["slow"]],
+    ["is:fastland", ["fast"]],
+    ["is:manland", ["islander-land"]],
+    ["is:creatureland", ["islander-land"]],
+    ["not:shockland is:dual", ["dual"]],
+    ["is:partner", ["twin"]],
+    ["is:party", ["pirate"]],
+    ["is:outlaw", ["pirate"]],
+    ["is:modal", ["charm"]],
+    ["is:hybrid", ["rat"]],
+    ["is:phyrexian", ["relic"]],
+    ["devotion:{b/r}{b/r}{b/r}", ["rat"]],
+    ["devotion:b", ["pirate", "rat"]],
+    ["devotion=bb", ["rat"]],
+    ["devotion:u", []],
+  ])("%s", (query, expected) => expect(groupIds(query)).toEqual(expected));
+});
+
 describe("explains mistakes", () => {
   test.each([
     ["(t:elf", /missing its closing "\)"/],
@@ -108,6 +149,7 @@ describe("explains mistakes", () => {
     ["o:/(/", /not a valid pattern/],
     ["t>elf", /can't be used with/],
     ["c:purple", /not a colour/],
+    ["devotion:wu", /Repeat one colour/],
   ])("%s", (query, message) => expect(() => searchCards(db, { query })).toThrow(message));
 });
 

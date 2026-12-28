@@ -17,6 +17,7 @@ const QUERIES = [
   "r:mythic e:mh2", "e:lea", "r>=rare t:goblin", "a:guay t:creature", "ft:urza", "banned:commander", "restricted:vintage",
   "is:commander id:wb", "is:reserved", "is:gamechanger", "is:mdfc", "is:vanilla", "is:permanent mv=7", "is:historic mv=1",
   "eur<0.05 r:mythic", "year=1995", "produces:g t:creature", "-t:creature -t:land -t:instant -t:sorcery mv=3 f:modern", "otag:ramp f:pauper",
+  "t:rat", "t:merf", "t:urza", "is:partner", "is:outlaw", "is:modal", "is:hybrid", "is:phyrexian", "devotion:gg", "is:fetchland", "is:manland",
   "st:commander t:creature mv=8", "is:foil year=1999", "game:arena t:elf", "unique:prints !\"sol ring\"",
 ];
 

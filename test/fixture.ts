@@ -59,6 +59,28 @@ export const CARDS: RawCard[] = [
   raw("wary", "Sly Coward", { mana_cost: "{R}", cmc: 1, colors: ["R"], type_line: "Creature — Coward", power: "2", toughness: "1" }),
 ];
 
+const land = (id: string, type_line: string, oracle_text: string) =>
+  raw(id, `Testing ${id}`, { type_line, oracle_text, mana_cost: "", cmc: 0, colors: [], color_identity: [] });
+
+/** Cards for filters that recognise a group, such as "is:shockland". */
+export const GROUP_CARDS: RawCard[] = [
+  raw("rat", "Sewer Nibbler", { type_line: "Creature — Rat", mana_cost: "{B}{B/R}{R}" }),
+  raw("pirate", "Deck Swabber", { type_line: "Creature — Human Pirate Rogue", mana_cost: "{1}{B}" }),
+  raw("islander", "Calm Islander", { type_line: "Creature — Human", mana_cost: "{2}" }),
+  raw("twin", "Left Twin", { type_line: "Legendary Creature — Human", mana_cost: "{2}", keywords: ["Partner"] }),
+  raw("charm", "Testing Charm", { type_line: "Instant", mana_cost: "{U}", oracle_text: "Choose one —\n• Draw a card.\n• Gain 1 life." }),
+  raw("relic", "Oily Relic", { type_line: "Artifact", mana_cost: "{2}", oracle_text: "{G/P}: Untap this artifact." }),
+  raw("joke", "Painted Joke", { type_line: "Art", mana_cost: "{2}", legalities: {} }),
+  raw("plane", "Windy Plane", { type_line: "Plane — Testing", layout: "planar", mana_cost: "", legalities: {} }),
+  raw("walker", "Testing Walker", { type_line: "Legendary Planeswalker — Tester", mana_cost: "{2}" }),
+  land("mine", "Land — Urza’s Mine", "{T}: Add {C}."),
+  land("shock", "Land — Island Swamp", "({T}: Add {U} or {B}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."),
+  land("dual", "Land — Island Swamp", "({T}: Add {U} or {B}.)"),
+  land("slow", "Land", "This land enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}."),
+  land("fast", "Land", "This land enters tapped unless you control two or fewer other lands.\n{T}: Add {U} or {B}."),
+  land("islander-land", "Land", "{T}: Add {U}.\n{2}: This land becomes a 2/2 Human creature until end of turn. It's still a land."),
+];
+
 export const tag = (id: string, cardIds: string[], more: Partial<SourceTag> = {}): SourceTag =>
   ({ id, slug: id, label: id.replaceAll("-", " "), description: null, parentIds: [], aliases: [], cardIds, ...more });
 

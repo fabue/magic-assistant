@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { exploreGoal, exploreGoals, exploreTag } from "./explore.ts";
 import type { ImageCache } from "./images.ts";
 import { getCard, imageUrl, isSortKey, searchCards, suggestTags } from "./search.ts";
 import { QueryError } from "./query/parse.ts";
@@ -51,6 +52,16 @@ export function createApp(store: CardStore, images: ImageCache): Hono {
   });
 
   app.get("/api/tags", (c) => c.json(suggestTags(store.db!, c.req.query("q") ?? "")));
+
+  app.get("/api/explore", (c) => c.json(exploreGoals(store.db!)));
+  app.get("/api/explore/goal/:id", (c) => {
+    const goal = exploreGoal(store.db!, c.req.param("id"));
+    return goal ? c.json(goal) : c.json({ error: "This goal doesn't exist." }, 404);
+  });
+  app.get("/api/explore/tag/:slug", (c) => {
+    const tag = exploreTag(store.db!, c.req.param("slug"));
+    return tag ? c.json(tag) : c.json({ error: "This tag doesn't exist." }, 404);
+  });
 
   app.get("/api/images/:print/:side/:size", async (c) => {
     const { print, side, size } = c.req.param();

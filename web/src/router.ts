@@ -1,13 +1,39 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
-window.addEventListener("popstate", notify);
+
+/** Where each visited page was scrolled to, so that going back returns to the same place. */
+const positions = new Map<string, number>();
+let restore: number | null = null;
+history.scrollRestoration = "manual";
+
+window.addEventListener("scroll", () => positions.set(location.href, window.scrollY), { passive: true });
+window.addEventListener("popstate", () => {
+  restore = positions.get(location.href) ?? 0;
+  notify();
+});
 
 export function navigate(url: string, options: { replace?: boolean } = {}): void {
-  if (options.replace) history.replaceState(null, "", url);
-  else history.pushState(null, "", url);
+  const position = window.scrollY;
+  positions.set(location.href, position);
+  if (options.replace) {
+    history.replaceState(null, "", url);
+    positions.set(location.href, position);
+  } else {
+    history.pushState(null, "", url);
+    restore = 0;
+  }
   notify();
+}
+
+/** Call this in a page once its content is there, because a page must be tall enough to scroll. */
+export function useScrollPosition(ready: boolean, page: string): void {
+  useLayoutEffect(() => {
+    if (!ready || restore === null) return;
+    window.scrollTo(0, restore);
+    restore = null;
+  }, [ready, page]);
 }
 
 /** The current path and query string. Components re-render when it changes. */
@@ -26,4 +52,8 @@ export function followLink(event: React.MouseEvent<HTMLAnchorElement>): void {
   navigate(event.currentTarget.href);
 }
 
-export const searchUrl = (query: string) => `/?${new URLSearchParams({ q: query })}`;
+const withQuery = (path: string, query: string) => (query ? `${path}?${new URLSearchParams({ q: query })}` : path);
+
+export const searchUrl = (query: string) => withQuery("/", query);
+/** Exploring keeps the current query, so that tags can be added to it. */
+export const exploreUrl = (query: string, page = "") => withQuery(`/explore${page}`, query);

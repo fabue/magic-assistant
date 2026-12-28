@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import type { CardDetail, Printing } from "../../shared/types.ts";
 import { getCard } from "./api.ts";
 import { CardImage, formatEur } from "./CardImage.tsx";
-import { followLink, searchUrl } from "./router.ts";
+import { exploreUrl, followLink, useScrollPosition } from "./router.ts";
 
 const FORMATS = ["commander", "standard", "pioneer", "modern", "legacy", "vintage", "pauper", "brawl"];
 const STATUS_LABELS: Record<string, string> = { legal: "Legal", banned: "Banned", restricted: "Restricted" };
@@ -19,6 +19,7 @@ export function CardPage({ id }: { id: string }) {
       .catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message); });
     return () => controller.abort();
   }, [id]);
+  useScrollPosition(card !== null, id);
   useEffect(() => {
     if (!card) return;
     document.title = `${card.name} · Magic Assistant`;
@@ -26,7 +27,7 @@ export function CardPage({ id }: { id: string }) {
   }, [card]);
 
   const back = (
-    <button type="button" className="quiet back" onClick={() => history.back()} hidden={history.length < 2}>← Back to results</button>
+    <button type="button" className="quiet back" onClick={() => history.back()} hidden={history.length < 2}>← Back</button>
   );
   if (error) return <>{back}<p className="notice error" role="alert">{error}</p></>;
   if (!card || !printId) return <>{back}<p className="notice" role="status">Loading…</p></>;
@@ -65,7 +66,7 @@ export function CardPage({ id }: { id: string }) {
             <h2>What it does</h2>
             <div className="tags">
               {card.tags.map((tag) => (
-                <a key={tag.slug} className="tag" href={searchUrl(`otag:${tag.slug}`)} onClick={followLink}>{tag.label}</a>
+                <a key={tag.slug} className="tag" href={exploreUrl("", `/tag/${tag.slug}`)} onClick={followLink}>{tag.label}</a>
               ))}
             </div>
           </section>

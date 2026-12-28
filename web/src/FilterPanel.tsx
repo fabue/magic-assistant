@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { TagSuggestion } from "../../shared/types.ts";
 import { getTags } from "./api.ts";
+import { exploreUrl, followLink } from "./router.ts";
 import { buildQuery, EMPTY_FILTERS, type Filters } from "./filters.ts";
 
 const TYPES = ["artifact", "battle", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery"];
@@ -47,7 +48,7 @@ export function FilterPanel({ onSearch }: { onSearch: (query: string) => void })
           </label>
         ))}
       </fieldset>
-      <TagPicker selected={filters.tags} onChange={(tags) => set("tags", tags)} />
+      <TagPicker query={query} selected={filters.tags} onChange={(tags) => set("tags", tags)} />
       <label className="field">Rules text contains
         <input value={filters.text} onChange={(event) => set("text", event.target.value)} placeholder="draw a card" />
       </label>
@@ -77,7 +78,7 @@ export function FilterPanel({ onSearch }: { onSearch: (query: string) => void })
   );
 }
 
-function TagPicker({ selected, onChange }: { selected: string[]; onChange: (tags: string[]) => void }) {
+function TagPicker({ query, selected, onChange }: { query: string; selected: string[]; onChange: (tags: string[]) => void }) {
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<TagSuggestion[]>([]);
   useEffect(() => {
@@ -98,6 +99,7 @@ function TagPicker({ selected, onChange }: { selected: string[]; onChange: (tags
         placeholder="Search tags, such as ramp or removal"
         onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
       />
+      <a className="field-link" href={exploreUrl(query)} onClick={followLink}>Browse tags with pictures</a>
       {selected.length > 0 && (
         <div className="tags">
           {selected.map((tag) => (

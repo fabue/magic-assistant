@@ -70,6 +70,41 @@ export interface TagSuggestion {
   cards: number;
 }
 
+export interface ExampleCard {
+  id: string;
+  printId: string;
+  name: string;
+}
+
+/** A tag as shown while browsing. */
+export interface TagTile {
+  slug: string;
+  label: string;
+  description: string | null;
+  cards: number;
+  /** How many narrower tags it contains. */
+  narrower: number;
+  examples: ExampleCard[];
+}
+
+/** Something a player wants to do, in plain language. It leads to matching tags. */
+export interface Goal {
+  id: string;
+  title: string;
+  description: string;
+  examples: ExampleCard[];
+}
+
+export interface GoalPage extends Goal {
+  tags: TagTile[];
+}
+
+export interface TagPage extends TagTile {
+  broader: { slug: string; label: string }[];
+  goals: { id: string; title: string }[];
+  children: TagTile[];
+}
+
 export interface UpdateProgress {
   running: boolean;
   step: string;

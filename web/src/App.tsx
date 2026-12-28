@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Status } from "../../shared/types.ts";
 import { getStatus, startUpdate } from "./api.ts";
 import { CardPage } from "./CardPage.tsx";
-import { followLink, useUrl } from "./router.ts";
+import { ExplorePage } from "./ExplorePage.tsx";
+import { exploreUrl, followLink, useScrollPosition, useUrl } from "./router.ts";
 import { SearchPage } from "./SearchPage.tsx";
 
 export function App() {
@@ -10,27 +11,22 @@ export function App() {
   const cardId = /^\/card\/([^/]+)$/.exec(url.pathname)?.[1];
   const { status, error, update } = useStatus();
 
-  // The results stay loaded behind a card page, so going back returns to the same place.
-  const [searchParams, setSearchParams] = useState(url.searchParams.toString());
-  if (!cardId && url.searchParams.toString() !== searchParams) setSearchParams(url.searchParams.toString());
-  const scroll = useRef(0);
-  useEffect(() => {
-    if (cardId) return;
-    const remember = () => { scroll.current = window.scrollY; };
-    window.addEventListener("scroll", remember, { passive: true });
-    return () => window.removeEventListener("scroll", remember);
-  }, [cardId]);
-  const wasOnCard = useRef(false);
-  useLayoutEffect(() => {
-    if (cardId) window.scrollTo(0, 0);
-    else if (wasOnCard.current) window.scrollTo(0, scroll.current);
-    wasOnCard.current = Boolean(cardId);
-  }, [cardId]);
+  const explorePath = /^\/explore(\/.*)?$/.exec(url.pathname);
+  const onSearch = !cardId && !explorePath;
+
+  // The results stay loaded behind other pages, so going back shows them at once.
+  const [searchParams, setSearchParams] = useState(onSearch ? url.searchParams.toString() : "");
+  if (onSearch && url.searchParams.toString() !== searchParams) setSearchParams(url.searchParams.toString());
+  useScrollPosition(onSearch, `search ${searchParams}`);
+  const query = (onSearch ? url.searchParams : new URLSearchParams(explorePath ? url.search : searchParams)).get("q") ?? "";
 
   return (
     <>
       <header className="site-header">
-        <a className="brand" href="/" onClick={followLink}>Magic Assistant</a>
+        <nav aria-label="Main">
+          <a className="brand" href="/" onClick={followLink}>Magic Assistant</a>
+          <a href={exploreUrl(query)} onClick={followLink} aria-current={explorePath ? "page" : undefined}>Explore</a>
+        </nav>
         {status?.ready && <DataStatus status={status} onUpdate={update} />}
       </header>
       <main>
@@ -38,9 +34,10 @@ export function App() {
         {status && !status.ready && <FirstDownload status={status} onUpdate={update} />}
         {status?.ready && (
           <>
-            <div hidden={Boolean(cardId)}>
+            <div hidden={!onSearch}>
               <SearchPage params={searchParams} dataDate={status.dataDate} totalCards={status.cards} />
             </div>
+            {explorePath && <ExplorePage path={explorePath[1] ?? ""} query={query} version={status.dataDate ?? ""} />}
             {cardId && <CardPage key={cardId} id={decodeURIComponent(cardId)} />}
           </>
         )}

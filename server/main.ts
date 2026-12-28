@@ -16,7 +16,7 @@ app.get("*", async (c) => c.html(await readFile("dist/index.html", "utf8")));
 const server = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => {
   console.log(`Magic Assistant is running at http://localhost:${port}`);
   if (!store.db) {
-    console.log("First start: downloading the card library (about 70 MB).");
+    console.log("Downloading the card library (about 70 MB).");
     void store.update().then(() => {
       const { error } = store.status().update;
       console.log(error ? `The download failed: ${error}` : "The card library is ready.");

@@ -3,7 +3,7 @@ import type { CardSummary, SearchResponse, SortDirection, SortKey } from "../../
 import { search } from "./api.ts";
 import { CardImage, formatEur } from "./CardImage.tsx";
 import { FilterPanel } from "./FilterPanel.tsx";
-import { followLink, navigate, searchUrl } from "./router.ts";
+import { exploreUrl, followLink, navigate, searchUrl } from "./router.ts";
 import { SyntaxHelp } from "./SyntaxHelp.tsx";
 
 const SORTS: [SortKey, string, SortDirection][] = [
@@ -90,6 +90,8 @@ export function SearchPage({ params, dataDate, totalCards }: {
               <li key={example}><a href={searchUrl(example)} onClick={followLink}>{label}</a><code>{example}</code></li>
             ))}
           </ul>
+          <h2>Not sure what to look for?</h2>
+          <p><a href={exploreUrl("")} onClick={followLink}>Explore cards by what they do</a>, such as drawing cards, removing threats or using the graveyard.</p>
         </section>
       )}
     </>

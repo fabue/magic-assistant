@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import type { TagSuggestion } from "../../shared/types.ts";
-import { getTags } from "./api.ts";
+import type { TagSuggestion, Theme } from "../../shared/types.ts";
+import { getTags, getThemes } from "./api.ts";
 import { exploreUrl, followLink } from "./router.ts";
-import { buildQuery, EMPTY_FILTERS, type Filters } from "./filters.ts";
+import { buildQuery, EMPTY_FILTERS, type Filters, type LeaveOut } from "./filters.ts";
 
 const TYPES = ["artifact", "battle", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery"];
 const RARITIES = ["common", "uncommon", "rare", "mythic"];
@@ -49,6 +49,7 @@ export function FilterPanel({ onSearch }: { onSearch: (query: string) => void })
         ))}
       </fieldset>
       <TagPicker query={query} selected={filters.tags} onChange={(tags) => set("tags", tags)} />
+      <LeaveOutPicker filters={filters} onChange={(changes) => setFilters((old) => ({ ...old, ...changes }))} />
       <label className="field">Rules text contains
         <input value={filters.text} onChange={(event) => set("text", event.target.value)} placeholder="draw a card" />
       </label>
@@ -75,6 +76,55 @@ export function FilterPanel({ onSearch }: { onSearch: (query: string) => void })
         <button type="submit" className="primary" disabled={!query}>Search</button>
       </div>
     </form>
+  );
+}
+
+function LeaveOutPicker({ filters: { leaveOut, keep }, onChange }: {
+  filters: Filters; onChange: (changes: Partial<Filters>) => void;
+}) {
+  const [themes, setThemes] = useState<Theme[]>([]);
+  useEffect(() => { getThemes().then(setThemes).catch(() => { /* The other filters still work. */ }); }, []);
+  if (themes.length === 0) return null;
+
+  const setLevel = (theme: string, level: string) => {
+    const { [theme]: _, ...others } = leaveOut;
+    onChange({ leaveOut: level ? { ...others, [theme]: level as LeaveOut } : others });
+  };
+  return (
+    <fieldset className="leave-out">
+      <legend>Leave out</legend>
+      {themes.map((theme) => {
+        const kept = keep[theme.id] ?? [];
+        const setKept = (tags: string[]) => onChange({ keep: { ...keep, [theme.id]: tags } });
+        return (
+          <div key={theme.id} className="leave-out-theme">
+            <label className="field">{theme.title}
+              <select value={leaveOut[theme.id] ?? ""} onChange={(event) => setLevel(theme.id, event.target.value)}>
+                <option value="">Don't leave out</option>
+                <option value="relies">Cards that rely on it</option>
+                <option value="mentions">Any card that mentions it</option>
+              </select>
+            </label>
+            {leaveOut[theme.id] && theme.keep.length > 0 && (
+              <label className="field">But keep cards for
+                <select value="" onChange={(event) => setKept([...kept, event.target.value])}>
+                  <option value="">{kept.length ? "Add another" : "No exceptions"}</option>
+                  {theme.keep.filter(({ slug }) => !kept.includes(slug))
+                    .map(({ slug, label }) => <option key={slug} value={slug}>{label}</option>)}
+                </select>
+              </label>
+            )}
+            {leaveOut[theme.id] && kept.length > 0 && (
+              <div className="tags">
+                {theme.keep.filter(({ slug }) => kept.includes(slug)).map(({ slug, label }) => (
+                  <button key={slug} type="button" className="tag" aria-label={`Stop keeping ${label}`} onClick={() => setKept(kept.filter((other) => other !== slug))}>{label} ×</button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }
 

@@ -5,6 +5,7 @@ import { parseMana } from "../db.ts";
 import { tagName } from "../import.ts";
 import { RARITIES } from "../model.ts";
 import { normalizeName, normalizeText } from "../text.ts";
+import { GROUPS } from "./groups.ts";
 import { parseQuery, QueryError, type Node, type Operator } from "./parse.ts";
 
 type Value = string | number;
@@ -70,7 +71,11 @@ const IS: Record<string, string> = {
   mdfc: layouts("modal_dfc"), leveler: layouts("leveler"), adventure: layouts("adventure"), saga: layouts("saga"),
   dfc: layouts("transform", "modal_dfc", "meld"),
   token: layouts("token", "double_faced_token"), extra: "p.extra",
+  ...GROUPS,
 };
+
+/** Cards of these types aren't part of normal decks, so other searches leave them out. */
+const HIDDEN_TYPES = new Set(["vanguard", "plane", "scheme", "phenomenon"]);
 
 /** Cards with two faces match if either face does, as on Scryfall. */
 function eitherFace(condition: Condition): Condition {
@@ -158,6 +163,34 @@ export function compileQuery(db: DatabaseSync, query: string): CompiledQuery {
     return sql("c.id IN (SELECT card FROM card_tags WHERE tag = ?)", row.tag as number);
   }
 
+  /** "t:rat" finds Rats but not Pirates. A word that is no type of its own, such as "merf", may be part of one. */
+  function cardType(filter: Filter): Condition {
+    if (filter.regex) return matchText(filter, "c.type_search", normalizeText);
+    const value = normalizeText(filter.value).trim();
+    const hidden = HIDDEN_TYPES.has(value);
+    if (hidden) includeExtras = true;
+    // "urza" is a word of its own in "urza's", but "power" isn't one in "power-plant".
+    const word = `(?<![\\w-])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`;
+    // Joke cards have types such as "Art", which would otherwise hide every artifact.
+    const known = hidden || db.prepare(`SELECT 1 FROM cards c WHERE instr(c.type_search, ?) AND matches(?, c.type_search)
+      AND c.id IN (SELECT card FROM legalities) LIMIT 1`).get(value, word);
+    return known
+      ? sql("(instr(c.type_search, ?) AND matches(?, c.type_search))", value, word)
+      : sql("instr(c.type_search, ?)", value);
+  }
+
+  function devotion(filter: Filter): Condition {
+    const symbols = filter.value.toLowerCase().match(/\{[^}]*\}|[^{}]/g) ?? [];
+    const colors = /^\{?([wubrg])(?:\/([wubrg]))?\}?$/.exec(symbols[0] ?? "");
+    if (!colors || symbols.some((symbol) => symbol !== symbols[0])) {
+      throw new QueryError(`"${filter.value}" is not a devotion. Repeat one colour, such as devotion:ggg or devotion:{u/b}{u/b}.`);
+    }
+    const operator = filter.operator === ":" ? ">=" : filter.operator;
+    const count = compare(`devotion(c.mana_cost, '${colors[1]}${colors[2] ?? ""}')`, operator, symbols.length);
+    // Only permanents add to devotion.
+    return sql(`(NOT (${frontType("instant")} OR ${frontType("sorcery")}) AND ${count.sql})`, ...count.params);
+  }
+
   function mana(filter: Filter): Condition {
     if (!parseMana(filter.value)) throw new QueryError(`"${filter.value}" is not a mana cost. Try mana:{2}{W}.`);
     const compared = "mana_compare(c.mana_cost, ?)";
@@ -216,7 +249,7 @@ export function compileQuery(db: DatabaseSync, query: string): CompiledQuery {
     switch (key) {
       case "name": case "n":
         return matchText(filter, filter.regex ? "c.name" : "c.name_search", normalizeName);
-      case "t": case "type": return matchText(filter, "c.type_search", normalizeText);
+      case "t": case "type": return cardType(filter);
       case "o": case "oracle": case "text": return matchText(filter, "c.text_search", normalizeText);
       case "fo": case "fulloracle": return matchText(filter, "c.full_text_search", normalizeText);
       case "ft": case "flavor": return matchText(filter, "p.flavor_search", normalizeText);
@@ -230,6 +263,7 @@ export function compileQuery(db: DatabaseSync, query: string): CompiledQuery {
         return matchColors({ ...filter, operator: ":" }, "c.produces", ">=");
       }
       case "m": case "mana": return mana(filter);
+      case "devotion": return devotion(filter);
       case "r": case "rarity": return rarity(filter);
       case "s": case "set": case "e": case "edition":
         // Someone who asks for a set wants all of it, including its tokens.

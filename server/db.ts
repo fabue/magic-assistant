@@ -127,7 +127,14 @@ function prepare(db: DatabaseSync): DatabaseSync {
   });
   db.function("tilde", { deterministic: true }, (name, text) => withTilde(String(name), String(text)));
   db.function("mana_compare", { deterministic: true }, (cost, wanted) => compareMana(String(cost), String(wanted)));
+  db.function("devotion", { deterministic: true }, (cost, colors) => countDevotion(String(cost), String(colors)));
   return db;
+}
+
+/** Counts the mana symbols of any of the colours. Only the front of a card counts. */
+function countDevotion(cost: string, colors: string): number {
+  const symbol = new RegExp(`\\{[^}]*[${colors}][^}]*\\}`, "gi");
+  return cost.split(" // ")[0]!.match(symbol)?.length ?? 0;
 }
 
 /** Splits "{2}{W}" or "2w" into counts per symbol. Returns null if it is not a mana cost. */

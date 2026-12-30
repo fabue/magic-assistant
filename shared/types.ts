@@ -63,13 +63,6 @@ export interface CardDetail {
   tags: { slug: string; label: string; description: string | null }[];
 }
 
-export interface TagSuggestion {
-  slug: string;
-  label: string;
-  description: string | null;
-  cards: number;
-}
-
 /** Something a deck can be built around, so cards that rely on it can be left out. */
 export interface Theme {
   id: string;

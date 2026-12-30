@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { CardSummary, SearchResponse, SortDirection, SortKey } from "../../shared/types.ts";
 import { search } from "./api.ts";
 import { CardImage, formatEur } from "./CardImage.tsx";
 import { FilterPanel } from "./FilterPanel.tsx";
-import { leftOutQuery } from "./query.ts";
-import { exploreUrl, followLink, navigate, searchUrl } from "./router.ts";
-import { SyntaxHelp } from "./SyntaxHelp.tsx";
+import { buildQuery, EMPTY_FILTERS, leftOutQuery, readFilters, writeFilters, type Filters } from "./filters.ts";
+import { followLink, navigate, searchUrl } from "./router.ts";
+import { TagExplorer } from "./TagExplorer.tsx";
 
 const SORTS: [SortKey, string, SortDirection][] = [
   ["edhrec", "Commander popularity", "asc"],
@@ -18,145 +18,127 @@ const SORTS: [SortKey, string, SortDirection][] = [
   ["toughness", "Toughness", "desc"],
 ];
 
-const EXAMPLES: [string, string][] = [
-  ["Cheap card draw engines for Commander", "f:commander mv<=2 (t:enchantment or t:artifact or t:creature) -t:equipment (r:rare or r:mythic) otag:draw-engine"],
-  ["White-blue commanders under €1", "is:commander id=wu eur<1"],
-  ["Lands that enter untapped and make any color", "t:land o:\"any color\" -o:\"enters tapped\""],
-];
+/** Changes filters without leaving the page. It starts from the address, which is always up to date. */
+function changeFilters(changes: Partial<Filters>): void {
+  const old = new URLSearchParams(location.search);
+  const next = writeFilters({ ...readFilters(old), ...changes });
+  for (const key of ["order", "dir", "explore"]) if (old.has(key)) next.set(key, old.get(key)!);
+  navigate(searchUrl(next), { replace: true });
+}
 
-type Panel = "filters" | "help" | null;
-
-export function SearchPage({ params, dataDate, totalCards }: {
-  params: string; dataDate: string | null; totalCards: number;
-}) {
+export function SearchPage({ params, version }: { params: string; version: string }) {
   const current = new URLSearchParams(params);
-  const query = current.get("q") ?? "";
+  const filters = readFilters(current);
   const order = (current.get("order") ?? "edhrec") as SortKey;
   const defaultDirection = SORTS.find(([key]) => key === order)?.[2] ?? "asc";
   const direction = (current.get("dir") ?? defaultDirection) as SortDirection;
+  const explore = current.get("explore");
 
-  const [draft, setDraft] = useState(query);
-  useEffect(() => setDraft(query), [query]);
-  const [panel, setPanel] = useState<Panel>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const hiddenQuery = leftOutQuery(filters);
+  const showsHidden = current.get("show") === "left-out" && hiddenQuery !== null;
+  const results = useResults(showsHidden ? hiddenQuery : buildQuery(filters), order, direction, version);
 
-  const go = (changes: Record<string, string | null>) => {
+  const link = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(changes)) {
       if (value === null) next.delete(key);
       else next.set(key, value);
     }
-    if (next.toString() !== params) navigate(`/?${next}`);
+    return searchUrl(next);
   };
-  const run = (text: string) => { setPanel(null); go({ q: text.trim() || null }); };
-  const toggle = (name: Panel) => setPanel(panel === name ? null : name);
 
   return (
-    <>
-      <form className="search" role="search" onSubmit={(event) => { event.preventDefault(); run(draft); input.current?.blur(); }}>
-        <label className="visually-hidden" htmlFor="query">Search cards</label>
-        <input
-          ref={input} id="query" type="search" value={draft} onChange={(event) => setDraft(event.target.value)}
-          placeholder="Card name or filters, such as t:elf mv<=2" autoComplete="off" autoCapitalize="off" spellCheck={false}
-          autoFocus={!query}
-        />
-        <button type="submit" className="primary">Search</button>
-        <button type="button" aria-expanded={panel === "filters"} onClick={() => toggle("filters")}>Filters</button>
-        <button type="button" aria-expanded={panel === "help"} onClick={() => toggle("help")}>Syntax</button>
-      </form>
-      {panel === "filters" && <FilterPanel onSearch={run} />}
-      {panel === "help" && <SyntaxHelp onTry={run} />}
-
-      {query ? (
-        <Results key={`${params}|${dataDate}`} query={query} order={order} direction={direction} onShow={(text) => go({ q: text })}>
-          <label>
-            Sort by{" "}
-            <select value={order} onChange={(event) => go({ order: event.target.value, dir: null })}>
-              {SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </label>
-          <button
-            type="button" className="quiet" aria-pressed={direction !== defaultDirection}
-            onClick={() => go({ dir: direction === defaultDirection ? (direction === "asc" ? "desc" : "asc") : null })}
-          >
-            Reverse order
+    <div className={explore ? "search-page exploring" : "search-page"}>
+      <FilterPanel
+        filters={filters} params={params} version={version} total={results.total}
+        onChange={changeFilters} onClear={() => changeFilters(EMPTY_FILTERS)}
+      />
+      {explore && <TagExplorer path={explore} params={params} selected={filters.tag} version={version} />}
+      <section id="results" aria-label="Results" aria-busy={results.stale} hidden={explore !== null}>
+        <div className="toolbar">
+          <h1 role="status">{results.total === null ? "Searching…" : countCards(results.total)}</h1>
+          {showsHidden
+            ? <p className="left-out">that your filters leave out <a href={link({ show: null })} onClick={followLink}>Back to results</a></p>
+            : <LeftOut query={hiddenQuery} version={version} href={link({ show: "left-out" })} />}
+          <div className="sorting">
+            <label>
+              Sort by{" "}
+              <select value={order} onChange={(event) => navigate(link({ order: event.target.value, dir: null }), { replace: true })}>
+                {SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <button
+              type="button" className="quiet" aria-pressed={direction !== defaultDirection}
+              onClick={() => navigate(link({ dir: direction === defaultDirection ? (direction === "asc" ? "desc" : "asc") : null }), { replace: true })}
+            >
+              Reverse order
+            </button>
+          </div>
+        </div>
+        {results.warnings.map((warning) => <p key={warning} className="notice">{warning}</p>)}
+        {results.total === 0 && !results.stale && <p>No cards match all of these filters. Try removing one.</p>}
+        <ul className="grid">
+          {results.cards.map((card) => <li key={card.printId}><CardTile card={card} /></li>)}
+        </ul>
+        {results.error && <p className="notice error" role="alert">{results.error}</p>}
+        {results.total !== null && results.cards.length < results.total && (
+          <button type="button" className="more" disabled={results.loading} onClick={results.more}>
+            {results.loading ? "Loading…" : `Show more (${(results.total - results.cards.length).toLocaleString("en")} left)`}
           </button>
-        </Results>
-      ) : (
-        <section className="welcome">
-          <h1>Search {totalCards.toLocaleString("en")} Magic cards</h1>
-          <p>Type a name, use Scryfall-style filters, or open Filters to build a search. For example:</p>
-          <ul>
-            {EXAMPLES.map(([label, example]) => (
-              <li key={example}><a href={searchUrl(example)} onClick={followLink}>{label}</a><code>{example}</code></li>
-            ))}
-          </ul>
-          <h2>Not sure what to look for?</h2>
-          <p><a href={exploreUrl("")} onClick={followLink}>Explore cards by what they do</a>, such as drawing cards, removing threats or using the graveyard.</p>
-        </section>
-      )}
-    </>
+        )}
+      </section>
+    </div>
   );
 }
 
-function Results({ query, order, direction, onShow, children }: {
-  query: string; order: SortKey; direction: SortDirection; onShow: (query: string) => void; children: React.ReactNode;
-}) {
-  const [pages, setPages] = useState<SearchResponse[]>([]);
-  const [wanted, setWanted] = useState(1);
-  const [error, setError] = useState<string | null>(null);
+const countCards = (count: number) => (count === 1 ? "1 card" : `${count.toLocaleString("en")} cards`);
+
+/** Loads results page by page. The old results stay until the new ones arrive, so the page doesn't flicker. */
+function useResults(query: string, order: SortKey, direction: SortDirection, version: string) {
+  const key = JSON.stringify([query, order, direction, version]);
+  const [wanted, setWanted] = useState({ key, page: 1, attempt: 0 });
+  if (wanted.key !== key) setWanted({ key, page: 1, attempt: 0 });
+  const [loaded, setLoaded] = useState<{ key: string; pages: SearchResponse[] }>({ key: "", pages: [] });
+  const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    search({ q: query, order, direction, page: String(wanted) }, controller.signal)
-      .then((response) => { setPages((old) => [...old.slice(0, wanted - 1), response]); setError(null); })
-      .catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message); });
+    search({ q: query, order, direction, page: String(wanted.page) }, controller.signal)
+      .then((response) => {
+        setLoaded((old) => ({ key, pages: wanted.page === 1 ? [response] : [...old.pages.slice(0, wanted.page - 1), response] }));
+        setFailed(null);
+      })
+      .catch((reason: Error) => { if (!controller.signal.aborted) setFailed({ key, message: reason.message }); });
     return () => controller.abort();
-  }, [query, order, direction, wanted]);
+  }, [key, wanted.page, wanted.attempt]);
 
-  const first = pages[0];
-  if (error && !first) return <p className="notice error" role="alert">{error}</p>;
-  if (!first) return <p className="notice" role="status">Searching…</p>;
-
-  const cards = pages.flatMap((page) => page.cards);
-  const loading = pages.length < wanted;
-  return (
-    <section aria-label="Results">
-      <div className="toolbar">
-        <h1 role="status">{first.total === 1 ? "1 card" : `${first.total.toLocaleString("en")} cards`}</h1>
-        <LeftOut query={query} onShow={onShow} />
-        <div className="sorting">{children}</div>
-      </div>
-      {first.warnings.map((warning) => <p key={warning} className="notice">{warning}</p>)}
-      {first.total === 0 && <p>No cards match. Try removing a filter, or open Syntax to check the spelling.</p>}
-      <ul className="grid">
-        {cards.map((card) => <li key={card.printId}><CardTile card={card} /></li>)}
-      </ul>
-      {error && <p className="notice error" role="alert">{error}</p>}
-      {cards.length < first.total && (
-        <button type="button" className="more" disabled={loading && !error} onClick={() => { setError(null); setWanted(pages.length + 1); }}>
-          {loading && !error ? "Loading…" : `Show more (${(first.total - cards.length).toLocaleString("en")} left)`}
-        </button>
-      )}
-    </section>
-  );
+  const stale = loaded.key !== key;
+  const error = failed?.key === key ? failed.message : null;
+  const pages = stale && error ? [] : loaded.pages;
+  return {
+    stale, error,
+    total: pages[0]?.total ?? (error ? 0 : null),
+    warnings: pages[0]?.warnings ?? [],
+    cards: pages.flatMap((page) => page.cards),
+    loading: !error && (stale || pages.length < wanted.page),
+    more: () => setWanted((old) => ({ key, page: pages.length + 1, attempt: old.attempt + 1 })),
+  };
 }
 
-/** Says how many cards a theme hides, because a wrongly hidden card would otherwise go unnoticed. */
-function LeftOut({ query, onShow }: { query: string; onShow: (query: string) => void }) {
-  const hidden = leftOutQuery(query);
+/** Says how many cards "Leave out" hides, because a wrongly hidden card would otherwise go unnoticed. */
+function LeftOut({ query, version, href }: { query: string | null; version: string; href: string }) {
   const [total, setTotal] = useState(0);
   useEffect(() => {
-    if (!hidden) return;
+    setTotal(0);
+    if (query === null) return;
     const controller = new AbortController();
-    search({ q: hidden }, controller.signal).then((response) => setTotal(response.total)).catch(() => { /* Only extra information. */ });
+    search({ q: query }, controller.signal).then((response) => setTotal(response.total)).catch(() => { /* Only extra information. */ });
     return () => controller.abort();
-  }, [hidden]);
-  if (!hidden || total === 0) return null;
+  }, [query, version]);
+  if (query === null || total === 0) return null;
   return (
     <p className="left-out">
-      {total === 1 ? "1 card" : `${total.toLocaleString("en")} cards`} left out{" "}
-      <button type="button" className="link-button" onClick={() => onShow(hidden)}>{total === 1 ? "Show it" : "Show them"}</button>
+      {countCards(total)} left out <a href={href} onClick={followLink}>{total === 1 ? "Show it" : "Show them"}</a>
     </p>
   );
 }

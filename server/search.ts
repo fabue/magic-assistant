@@ -1,9 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import type {
-  CardDetail, CardFace, CardSummary, SearchResponse, SortDirection, SortKey, TagSuggestion,
+  CardDetail, CardFace, CardSummary, SearchResponse, SortDirection, SortKey,
 } from "../shared/types.ts";
 import { RARITIES, type SourceFace } from "./model.ts";
-import { tagName } from "./import.ts";
 import { compileQuery } from "./query/compile.ts";
 
 export const PAGE_SIZE = 60;
@@ -104,13 +103,11 @@ export function getCard(db: DatabaseSync, cardId: string): CardDetail | null {
   };
 }
 
-export function suggestTags(db: DatabaseSync, text: string): TagSuggestion[] {
-  const name = tagName(text);
-  return db.prepare(`
-    SELECT slug, label, description, cards FROM tags
-    WHERE cards > 0 AND slug NOT LIKE 'cycle-%' AND id IN (SELECT tag FROM tag_names WHERE instr(name, ?))
-    ORDER BY slug = ? DESC, instr(slug, ?) = 1 DESC, cards DESC LIMIT 12`)
-    .all(name, name, name) as unknown as TagSuggestion[];
+/** Every word that appears in the type line of a playable card, such as "Legendary", "Creature" and "Elf". */
+export function listTypes(db: DatabaseSync): string[] {
+  const lines = db.prepare("SELECT DISTINCT type_line FROM cards WHERE id IN (SELECT card FROM legalities)").all();
+  const words = lines.flatMap((row) => String(row.type_line).split(/\s+/)).filter((word) => /\p{L}/u.test(word));
+  return [...new Set(words)].sort((a, b) => a.localeCompare(b));
 }
 
 export function imageUrl(db: DatabaseSync, printId: string, side: "front" | "back", size: "grid" | "large"): string | null {

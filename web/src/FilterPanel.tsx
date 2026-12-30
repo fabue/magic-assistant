@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import type { TagSuggestion, Theme } from "../../shared/types.ts";
-import { getTags, getThemes } from "./api.ts";
-import { exploreUrl, followLink } from "./router.ts";
-import { buildQuery, EMPTY_FILTERS, type Filters, type LeaveOut } from "./filters.ts";
+import { useEffect, useId, useRef, useState } from "react";
+import type { Theme } from "../../shared/types.ts";
+import { getThemes, getTypes } from "./api.ts";
+import type { Filters, LeaveOut } from "./filters.ts";
+import { SelectedTag } from "./TagExplorer.tsx";
 
 const TYPES = ["artifact", "battle", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery"];
 const RARITIES = ["common", "uncommon", "rare", "mythic"];
@@ -13,69 +13,152 @@ const capitalize = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 const toggled = (list: string[], item: string) =>
   list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
 
-export function FilterPanel({ onSearch }: { onSearch: (query: string) => void }) {
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
-  const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((old) => ({ ...old, [key]: value }));
-  const query = buildQuery(filters);
+/** The filters next to the results. Every change applies at once. */
+export function FilterPanel({ filters, params, version, total, onChange, onClear }: {
+  filters: Filters; params: string; version: string; total: number | null;
+  onChange: (changes: Partial<Filters>) => void; onClear: () => void;
+}) {
+  const [typeWords, setTypeWords] = useState<string[]>([]);
+  useEffect(() => { getTypes().then(setTypeWords).catch(() => { /* Only suggestions. */ }); }, [version]);
 
   const choices = (key: "types" | "rarities", items: string[]) => items.map((item) => (
     <label key={item} className="choice">
-      <input type="checkbox" checked={filters[key].includes(item)} onChange={() => set(key, toggled(filters[key], item))} />
+      <input type="checkbox" checked={filters[key].includes(item)} onChange={() => onChange({ [key]: toggled(filters[key], item) })} />
       {capitalize(item)}
     </label>
   ));
+  const text = (key: "name" | "text" | "mvMin" | "mvMax" | "maxEur") => ({
+    value: filters[key], onChange: (value: string) => onChange({ [key]: value }),
+  });
 
   return (
-    <form className="panel filters" onSubmit={(event) => { event.preventDefault(); onSearch(query); }}>
-      <fieldset><legend>Any of these types</legend>{choices("types", TYPES)}</fieldset>
-      <label className="field">But not these types
-        <input value={filters.withoutTypes} onChange={(event) => set("withoutTypes", event.target.value)} placeholder="equipment, aura" />
-      </label>
-      <fieldset><legend>Rarity</legend>{choices("rarities", RARITIES)}</fieldset>
-      <fieldset>
+    <form className="filters" role="search" aria-label="Filters" onSubmit={(event) => event.preventDefault()}>
+      <div className="filters-title">
+        <h2>Filters</h2>
+        <button type="button" className="quiet" onClick={onClear}>Clear all</button>
+      </div>
+      <label className="field">Card name<TextInput {...text("name")} type="search" /></label>
+      <SelectedTag slug={filters.tag} params={params} version={version} onRemove={() => onChange({ tag: "" })} />
+      <fieldset className="two-columns"><legend>Card type</legend>{choices("types", TYPES)}</fieldset>
+      <WordPicker label="Subtype" placeholder="Such as Elf or Equipment" options={typeWords} selected={filters.subtypes} onChange={(subtypes) => onChange({ subtypes })} />
+      <WordPicker label="But not these types" placeholder="Such as Aura" options={typeWords} selected={filters.withoutTypes} onChange={(withoutTypes) => onChange({ withoutTypes })} />
+      <fieldset className="two-columns">
         <legend>Fits a commander with these colors</legend>
-        <label className="choice">
-          <input type="checkbox" checked={filters.identity.includes("c")} onChange={() => set("identity", filters.identity.includes("c") ? [] : ["c"])} />
-          Colorless
-        </label>
         {COLORS.map(([letter, name]) => (
           <label key={letter} className="choice">
             <input
               type="checkbox" checked={filters.identity.includes(letter)}
-              onChange={() => set("identity", toggled(filters.identity.filter((color) => color !== "c"), letter))}
+              onChange={() => onChange({ identity: toggled(filters.identity.filter((color) => color !== "c"), letter) })}
             />
             <span className={`pip pip-${letter}`} aria-hidden="true" />{name}
           </label>
         ))}
+        <label className="choice">
+          <input type="checkbox" checked={filters.identity.includes("c")} onChange={() => onChange({ identity: filters.identity.includes("c") ? [] : ["c"] })} />
+          <span className="pip" aria-hidden="true" />Colorless
+        </label>
       </fieldset>
-      <TagPicker query={query} selected={filters.tags} onChange={(tags) => set("tags", tags)} />
-      <LeaveOutPicker filters={filters} onChange={(changes) => setFilters((old) => ({ ...old, ...changes }))} />
-      <label className="field">Rules text contains
-        <input value={filters.text} onChange={(event) => set("text", event.target.value)} placeholder="draw a card" />
+      <label className="choice">
+        <input type="checkbox" checked={filters.commander} onChange={() => onChange({ commander: !filters.commander })} />
+        Can be your commander
       </label>
       <label className="field">Legal in
-        <select value={filters.format} onChange={(event) => set("format", event.target.value)}>
+        <select value={filters.format} onChange={(event) => onChange({ format: event.target.value })}>
           <option value="">Any format</option>
           {FORMATS.map((format) => <option key={format} value={format}>{capitalize(format)}</option>)}
         </select>
       </label>
       <div className="field-row">
-        <label className="field">Mana value from
-          <input type="number" min="0" value={filters.mvMin} onChange={(event) => set("mvMin", event.target.value)} />
-        </label>
-        <label className="field">to
-          <input type="number" min="0" value={filters.mvMax} onChange={(event) => set("mvMax", event.target.value)} />
-        </label>
-        <label className="field">Price up to €
-          <input type="number" min="0" step="0.01" value={filters.maxEur} onChange={(event) => set("maxEur", event.target.value)} />
-        </label>
+        <label className="field">Mana value from<TextInput {...text("mvMin")} type="number" min="0" /></label>
+        <label className="field">to<TextInput {...text("mvMax")} type="number" min="0" /></label>
       </div>
-      <div className="panel-actions">
-        <output>{query ? <code>{query}</code> : "Your choices appear here as a query you can edit later."}</output>
-        <button type="button" className="quiet" onClick={() => setFilters(EMPTY_FILTERS)}>Clear</button>
-        <button type="submit" className="primary" disabled={!query}>Search</button>
-      </div>
+      <label className="field">Price up to €<TextInput {...text("maxEur")} type="number" min="0" step="0.01" /></label>
+      <fieldset className="two-columns"><legend>Rarity</legend>{choices("rarities", RARITIES)}</fieldset>
+      <label className="field">Rules text contains<TextInput {...text("text")} placeholder="draw a card" /></label>
+      <LeaveOutPicker filters={filters} onChange={onChange} />
+      <a className="button primary show-results" href="#results" onClick={(event) => {
+        event.preventDefault();
+        document.getElementById("results")?.scrollIntoView();
+      }}>
+        {total === null ? "Show cards" : total === 1 ? "Show 1 card" : `Show ${total.toLocaleString("en")} cards`}
+      </a>
     </form>
+  );
+}
+
+const TYPING_PAUSE = 300;
+
+/** A text field that applies its value after a short pause in typing. */
+function TextInput({ value, onChange, ...attributes }: { value: string; onChange: (value: string) => void }
+  & Omit<React.ComponentProps<"input">, "value" | "onChange">) {
+  const [draft, setDraft] = useState(value);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => { clearTimeout(timer.current); setDraft(value); }, [value]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const apply = (text: string) => { clearTimeout(timer.current); if (text !== value) onChange(text); };
+  return (
+    <input
+      autoComplete="off" spellCheck={false} {...attributes} value={draft}
+      onChange={(event) => {
+        const text = event.target.value;
+        setDraft(text);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => apply(text), TYPING_PAUSE);
+      }}
+      onBlur={() => apply(draft)}
+      onKeyDown={(event) => { if (event.key === "Enter") apply(draft); }}
+    />
+  );
+}
+
+/** Picks words from a long list. Only words from the list count, so a typing mistake can't empty the results. */
+function WordPicker({ label, placeholder, options, selected, onChange }: {
+  label: string; placeholder: string; options: string[]; selected: string[]; onChange: (words: string[]) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState("");
+  const [unknown, setUnknown] = useState(false);
+  const find = (word: string) => options.find((option) => option.toLowerCase() === word.trim().toLowerCase());
+  const add = (word: string) => {
+    const found = find(word);
+    setUnknown(!found && word.trim() !== "");
+    if (!found) return;
+    setText("");
+    if (!selected.includes(found)) onChange([...selected, found]);
+  };
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id} list={`${id}-options`} value={text} placeholder={placeholder} autoComplete="off" spellCheck={false}
+        aria-describedby={unknown ? `${id}-error` : undefined}
+        onChange={(event) => {
+          setText(event.target.value);
+          setUnknown(false);
+          // Browsers report a click on a suggestion as a replacement, or without any input type.
+          const { inputType } = event.nativeEvent as InputEvent;
+          if (!inputType || inputType === "insertReplacementText") add(event.target.value);
+        }}
+        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(text); } }}
+        onBlur={() => add(text)}
+      />
+      <datalist id={`${id}-options`}>
+        {options.filter((option) => !selected.includes(option)).map((option) => <option key={option} value={option} />)}
+      </datalist>
+      {unknown && <span id={`${id}-error`} className="field-error" role="alert">There is no type called “{text.trim()}”.</span>}
+      <Chips items={selected.map((word) => ({ id: word, label: word }))} onRemove={(word) => onChange(selected.filter((other) => other !== word))} />
+    </div>
+  );
+}
+
+function Chips({ items, onRemove }: { items: { id: string; label: string }[]; onRemove: (id: string) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="tags">
+      {items.map(({ id, label }) => (
+        <button key={id} type="button" className="tag" aria-label={`Remove ${label}`} onClick={() => onRemove(id)}>{label} ×</button>
+      ))}
+    </div>
   );
 }
 
@@ -114,60 +197,15 @@ function LeaveOutPicker({ filters: { leaveOut, keep }, onChange }: {
                 </select>
               </label>
             )}
-            {leaveOut[theme.id] && kept.length > 0 && (
-              <div className="tags">
-                {theme.keep.filter(({ slug }) => kept.includes(slug)).map(({ slug, label }) => (
-                  <button key={slug} type="button" className="tag" aria-label={`Stop keeping ${label}`} onClick={() => setKept(kept.filter((other) => other !== slug))}>{label} ×</button>
-                ))}
-              </div>
+            {leaveOut[theme.id] && (
+              <Chips
+                items={theme.keep.filter(({ slug }) => kept.includes(slug)).map(({ slug, label }) => ({ id: slug, label }))}
+                onRemove={(slug) => setKept(kept.filter((other) => other !== slug))}
+              />
             )}
           </div>
         );
       })}
     </fieldset>
-  );
-}
-
-function TagPicker({ query, selected, onChange }: { query: string; selected: string[]; onChange: (tags: string[]) => void }) {
-  const [text, setText] = useState("");
-  const [suggestions, setSuggestions] = useState<TagSuggestion[]>([]);
-  useEffect(() => {
-    if (text.trim().length < 2) {
-      setSuggestions([]);
-      return;
-    }
-    const controller = new AbortController();
-    getTags(text, controller.signal).then(setSuggestions).catch(() => { /* Suggestions are optional. */ });
-    return () => controller.abort();
-  }, [text]);
-
-  return (
-    <div className="field tag-picker">
-      <label htmlFor="tag-search">What the card does</label>
-      <input
-        id="tag-search" value={text} onChange={(event) => setText(event.target.value)} autoComplete="off"
-        placeholder="Search tags, such as ramp or removal"
-        onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
-      />
-      <a className="field-link" href={exploreUrl(query)} onClick={followLink}>Browse tags with pictures</a>
-      {selected.length > 0 && (
-        <div className="tags">
-          {selected.map((tag) => (
-            <button key={tag} type="button" className="tag" aria-label={`Remove ${tag}`} onClick={() => onChange(selected.filter((other) => other !== tag))}>{tag} ×</button>
-          ))}
-        </div>
-      )}
-      {suggestions.length > 0 && (
-        <ul className="suggestions">
-          {suggestions.filter((tag) => !selected.includes(tag.slug)).map((tag) => (
-            <li key={tag.slug}>
-              <button type="button" onClick={() => { onChange([...selected, tag.slug]); setText(""); }}>
-                <strong>{tag.label}</strong> <span>{tag.cards.toLocaleString("en")} cards</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

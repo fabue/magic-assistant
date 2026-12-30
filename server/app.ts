@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { exploreGoal, exploreGoals, exploreTag } from "./explore.ts";
 import type { ImageCache } from "./images.ts";
-import { getCard, imageUrl, isSortKey, searchCards, suggestTags } from "./search.ts";
+import { getCard, imageUrl, isSortKey, listTypes, searchCards } from "./search.ts";
 import { QueryError } from "./query/parse.ts";
 import type { CardStore } from "./store.ts";
 import { listThemes } from "./themes.ts";
@@ -52,7 +52,7 @@ export function createApp(store: CardStore, images: ImageCache): Hono {
     return card ? c.json(card) : c.json({ error: "This card doesn't exist." }, 404);
   });
 
-  app.get("/api/tags", (c) => c.json(suggestTags(store.db!, c.req.query("q") ?? "")));
+  app.get("/api/types", (c) => c.json(listTypes(store.db!)));
 
   app.get("/api/themes", (c) => c.json(listThemes(store.db!)));
 

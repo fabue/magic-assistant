@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Magic Assistant architecture</title>
+<meta name="claude:search" content="Architecture overview of Magic Assistant, a local search site for Magic: The Gathering cards. An interactive system map shows how a search, an Explore page, an image and a card update travel through the code. Below it: one query step by step, every source file, the database tables, design rules and where new features go. Also a codebase guide or developer onboarding page.">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#eceded);--soft:light-dark(#54575d,#a5a8ae);--panel:light-dark(#fff,#1f2124);--line:light-dark(#b9bcc1,#43464b);--hot:#ff4f00;--hot-ink:light-dark(#b83800,#ff8248)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.band>*{max-width:1200px;margin-inline:auto}
+.band.panel{background:var(--panel)}
+.band.dark{background:#111214;color:#eceded;--soft:#a5a8ae;--line:#43464b;--hot-ink:#ff8248}
+h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:500;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:500;letter-spacing:-.01em}
+h3{font-size:17px;font-weight:600}
+p{max-width:68ch}
+a{color:inherit;text-decoration-color:var(--hot);text-underline-offset:3px}
+code,pre{font:14px/1.6 "Geist Mono",ui-monospace,monospace}
+code{overflow-wrap:anywhere}
+.soft{color:var(--soft)}
+.lede{margin-top:14px;font-size:18px}
+.stamp{margin-top:8px;font-size:14px}
+.intro{margin-top:10px;margin-bottom:26px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.tabs button{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:none;color:inherit;font:500 16px Geist,system-ui,sans-serif;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stage{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:32px;margin-top:20px;align-items:start}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:600px;height:auto}
+svg text{font-family:Geist,system-ui,sans-serif;fill:var(--ink)}
+.zone{fill:none;stroke:var(--line)}
+.node rect{fill:var(--panel);stroke:var(--line)}
+.node.on rect{fill:var(--ink);stroke:var(--ink)}
+.node.on text{fill:var(--bg)}
+.node:hover rect{stroke:var(--hot);stroke-width:2}
+.edge{fill:none;stroke:var(--line);stroke-width:1.2}
+.edge.on{stroke:var(--hot);stroke-width:2.5}
+.steps{list-style:none;padding:0;display:grid;gap:14px}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px}
+.steps b{width:26px;height:26px;border-radius:50%;background:var(--hot);color:#111214;font-size:14px;font-weight:600;display:grid;place-items:center}
+.trace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;padding:14px;border:1px solid var(--line)}
+.big{font-size:clamp(40px,7vw,72px);line-height:1;font-weight:500;color:var(--hot-ink);letter-spacing:-.03em;margin-top:12px}
+.group{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);gap:12px 32px;padding-block:22px;border-top:1px solid var(--line)}
+.group dl{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:8px 20px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:9px 16px 9px 0;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--soft);font-size:14px;border:0}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 36px}
+.cols p{margin-top:6px}
+.zl{paint-order:stroke;stroke:var(--bg);stroke-width:6px}
+td code{white-space:nowrap}
+.four{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.tag{font-size:14px;color:var(--hot-ink);font-weight:500}
+@media(max-width:1080px){.stage{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.trace,.group{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.group dl{grid-template-columns:minmax(0,1fr);gap:0}.group dd{margin-bottom:12px}td,th{padding-right:10px;font-size:14px}}
+</style>
+</head>
+<body>
+
+<!--
+  To update this page, edit the JSON below. The drawing code further down rarely needs to change.
+  test/architecture.test.ts fails when a source file or a database table is missing here.
+-->
+<script type="application/json" id="data">
+{
+  "asOf": { "commit": "51e6339", "date": "28 December 2026" },
+  "flows": [
+    { "id": "search", "title": "Search", "steps": [
+      { "edge": "search-page>api", "text": "You type a query or use the filter form. The form only writes a query, so both ways are the same from here on." },
+      { "edge": "api>app", "text": "The browser asks the local server for /api/search." },
+      { "edge": "app>search", "text": "The server passes the request to the search module." },
+      { "edge": "search>query", "text": "The query is read into a tree, then turned into an SQL condition." },
+      { "edge": "search>db", "text": "SQLite finds the matching cards and picks the best printing of each. You get 60 cards per page." }
+    ] },
+    { "id": "explore", "title": "Explore", "steps": [
+      { "edge": "explore-page>api", "text": "You pick a goal, such as “Draw more cards”. Goals are a list we wrote ourselves." },
+      { "edge": "api>app", "text": "The browser asks for /api/explore/goal/draw." },
+      { "edge": "app>explore", "text": "The server looks up which community tags belong to that goal." },
+      { "edge": "explore>db", "text": "It reads those tags and their popular example cards. Adding a tag changes your query, which leads back to Search." }
+    ] },
+    { "id": "image", "title": "Show an image", "steps": [
+      { "edge": "card-page>api", "text": "A page shows a card. The image address points to our own server, not to Scryfall." },
+      { "edge": "api>app", "text": "The browser asks for /api/images with the printing, side and size." },
+      { "edge": "app>search", "text": "The search module looks up the original image address." },
+      { "edge": "search>db", "text": "The address comes from the database, so nobody can make the server download something else." },
+      { "edge": "app>images", "text": "The image cache takes over." },
+      { "edge": "images>files", "text": "If the image was shown before, it comes from your disk." },
+      { "edge": "images>scryfall", "text": "If not, it is downloaded once and kept." }
+    ] },
+    { "id": "update", "title": "Update cards", "steps": [
+      { "edge": "app-page>api", "text": "You press “Update now”. The very first start does this without a click." },
+      { "edge": "api>app", "text": "The server answers at once. The page then asks for progress every second." },
+      { "edge": "app>store", "text": "The store makes sure that only one update runs at a time." },
+      { "edge": "store>source", "text": "It asks the data source for the latest release and stops if you already have it." },
+      { "edge": "source>scryfall", "text": "The source downloads Scryfall’s card, tag and ruling files." },
+      { "edge": "source>import", "text": "It translates every record into our own card format." },
+      { "edge": "import>themes", "text": "The import works out which cards rely on a theme, for “Leave out”." },
+      { "edge": "import>db", "text": "Everything goes into a second file, cards.db.new." },
+      { "edge": "store>db", "text": "The new file replaces the old one only when it is complete. A failed update changes nothing." }
+    ] }
+  ],
+  "query": {
+    "text": "f:commander mv<=2 otag:draw-engine -theme:artifacts",
+    "tree": "and\n├ f : commander\n├ mv <= 2\n├ otag : draw-engine\n└ not\n  └ theme : artifacts",
+    "sql": "p.extra = 0\nAND c.id IN (legalities: format = ?)\nAND c.mv <= ?\nAND c.id IN (card_tags: tag = ?)\nAND NOT c.id IN (card_themes: theme = ?)\n\n? = commander, 2, 277, artifacts",
+    "count": "344 cards",
+    "note": "It took 21 ms on a cloud computer with the card data of 29 December 2026. Your Mac and newer data will give other numbers."
+  },
+  "modules": [
+    { "title": "Website", "about": "React, running in your browser. It knows our API and nothing about the database.", "files": {
+      "web/src/main.tsx": "Starts the website.",
+      "web/src/App.tsx": "The frame around every page: navigation, data status and the first download.",
+      "web/src/SearchPage.tsx": "Search box, results and sorting.",
+      "web/src/FilterPanel.tsx": "The filter form, including “Leave out”.",
+      "web/src/ExplorePage.tsx": "Goals, tags and adding them to a query.",
+      "web/src/CardPage.tsx": "One card with its printings, prices, rulings and tags.",
+      "web/src/CardImage.tsx": "Shows a card image.",
+      "web/src/SyntaxHelp.tsx": "The list of useful filters.",
+      "web/src/filters.ts": "Turns the filter form into a query.",
+      "web/src/query.ts": "Adds or removes one filter in an existing query.",
+      "web/src/router.ts": "Page addresses, the back button and scroll positions.",
+      "web/src/api.ts": "The only place that calls the server.",
+      "web/src/styles.css": "All styles."
+    } },
+    { "title": "Server", "about": "Node.js with Hono. It accepts requests from your own computer only.", "files": {
+      "server/main.ts": "Starts the server, and the first download if there are no cards.",
+      "server/app.ts": "All API addresses, and the check that blocks other websites.",
+      "server/search.ts": "Runs searches, sorts results and loads one card.",
+      "server/explore.ts": "Builds the Explore pages from goals and tags.",
+      "server/goals.ts": "The goals and the plain names of tags. Content, not logic.",
+      "server/images.ts": "Downloads each image once and keeps it.",
+      "shared/types.ts": "What the server sends and the website expects."
+    } },
+    { "title": "Query language", "about": "Turns text into SQL. Reading and meaning are separate steps.", "files": {
+      "server/query/parse.ts": "Reads the text into a tree. It knows brackets and “or”, but no filter names.",
+      "server/query/compile.ts": "Gives each filter its meaning in SQL. New filters go here.",
+      "server/query/groups.ts": "Nicknames such as is:shockland, recognised by rules text."
+    } },
+    { "title": "Card library", "about": "Downloads, translates and stores the cards.", "files": {
+      "server/model.ts": "Our own card format, and what a data source must offer.",
+      "server/sources/scryfall.ts": "The only file that knows Scryfall’s format.",
+      "server/store.ts": "Owns the database file and swaps in updates.",
+      "server/import.ts": "Fills a new database from a data source.",
+      "server/db.ts": "The tables, the version number and extra SQL functions.",
+      "server/themes.ts": "Decides whether a card relies on a theme.",
+      "server/text.ts": "Makes names and rules text comparable.",
+      "server/colors.ts": "Stores colours as numbers, so they compare quickly.",
+      "server/update-cli.ts": "Updates the cards from the terminal."
+    } },
+    { "title": "Checks", "about": "Tests use invented cards and run on every pull request. The comparison is started by hand.", "files": {
+      "scripts/compare-with-scryfall.ts": "Runs the same queries here and on scryfall.com and compares the number of results."
+    } }
+  ],
+  "tables": [
+    { "name": "cards", "rows": 39415, "about": "One row per card: name, text, colours, power. The same for every printing." },
+    { "name": "prints", "rows": 120323, "about": "One row per printing: set, rarity, artist, prices, image addresses." },
+    { "name": "legalities", "rows": 378232, "about": "In which formats a card is legal, restricted or banned." },
+    { "name": "tags", "rows": 4613, "about": "Community tags, with popular example cards." },
+    { "name": "tag_parents", "rows": 4666, "about": "Which tag belongs to which broader tag." },
+    { "name": "tag_names", "rows": 5494, "about": "Every name that finds a tag, including aliases." },
+    { "name": "card_tags", "rows": 447150, "about": "Which card has which tag, including the broader ones." },
+    { "name": "card_themes", "rows": 4747, "about": "Which card mentions a theme, and whether it relies on it." },
+    { "name": "rulings", "rows": 80941, "about": "Official explanations of single cards." },
+    { "name": "meta", "rows": 3, "about": "Table version, data date and number of cards." }
+  ],
+  "rules": [
+    { "title": "One file knows Scryfall’s format", "text": "Everything else uses our own card format. A second source, such as MTGJSON, would be one new file. Only the headers for image downloads still come from the Scryfall file." },
+    { "title": "The query is the single truth", "text": "Filters, Explore and the search box all read and write the same query text. It is also in the address bar, so every search can be bookmarked." },
+    { "title": "The card database is disposable", "text": "Each update replaces it. Anything personal, such as a collection, needs its own file." },
+    { "title": "Slow work happens during the update", "text": "Broader tags, themes and lowest prices are worked out once, so a search only has to look them up." }
+  ],
+  "grow": [
+    { "title": "A new search filter", "files": ["server/query/compile.ts"], "text": "If the data isn’t stored yet, also change the model, source, import and tables, and raise the table version." },
+    { "title": "A new Explore goal", "files": ["server/goals.ts"], "text": "Add a title, a description and tags. Nothing else changes." },
+    { "title": "A new “Leave out” theme", "files": ["server/themes.ts"], "text": "Add its tags and, if needed, a text rule. Raise the table version, because themes are stored during the update." },
+    { "title": "Printing filters", "status": "Idea", "files": ["server/query/compile.ts", "server/search.ts"], "text": "Border, frame and prices are already stored for each printing. Mostly new filters and a sort order." },
+    { "title": "Agent search", "status": "Idea", "files": ["server/app.ts"], "text": "A new module could turn a sentence into queries and run the existing search. The language model would be the first outside service needed while searching." },
+    { "title": "Your collection", "status": "Idea", "files": ["server/store.ts"], "text": "A second database file that updates never touch, linked to cards by their card ID." }
+  ],
+  "limits": [
+    { "title": "The table version is raised by hand", "text": "If someone changes a table or a theme rule and forgets SCHEMA_VERSION in db.ts, existing databases keep the old content until Scryfall publishes new data." },
+    { "title": "It is built for one person", "text": "Searches run one at a time and there are no accounts. Publishing the site needs a decision on both, and on who may start an update." },
+    { "title": "The website has few tests", "text": "The query helpers are tested, but no test opens the pages in a browser." },
+    { "title": "Small helpers sit in odd places", "text": "The query code borrows functions from import.ts and db.ts. It works, but text.ts would be a clearer home." }
+  ],
+  "history": [
+    { "pr": 1, "title": "Local card search", "text": "The server, the database, the query language and the search page." },
+    { "pr": 2, "title": "Explore", "text": "Goals and the tag tree." },
+    { "pr": 4, "title": "Leave out", "text": "Themes, worked out during the update." },
+    { "pr": 5, "title": "Land groups and deck-building filters", "text": "Nicknames in their own file, and whole-word card types." }
+  ]
+}
+</script>
+
+<header class="band">
+  <h1>Magic Assistant architecture</h1>
+  <p class="lede">The site has two halves that meet at one database file on your computer. One half fills it from Scryfall, the other answers your searches from it.</p>
+  <p class="stamp soft" id="stamp"></p>
+  <div class="tabs" id="tabs" role="group" aria-label="Choose what to follow on the map"></div>
+  <div class="stage">
+    <figure class="scroll" tabindex="0" aria-label="System map"><svg id="map" viewBox="0 0 740 520" role="group" aria-label="Map of the browser, the local server, the files on disk and Scryfall"></svg></figure>
+    <ol class="steps" id="steps" aria-live="polite"></ol>
+  </div>
+</header>
+
+<section class="band dark">
+  <h2>What happens to a query</h2>
+  <p class="intro soft">This search asks for cheap Commander cards that keep drawing cards, without those that need an artifact deck.</p>
+  <div class="trace" id="trace"></div>
+</section>
+
+<section class="band panel">
+  <h2>Every file and its job</h2>
+  <p class="intro soft">Boxes on the map lead here. File names open the code on GitHub.</p>
+  <div id="modules"></div>
+</section>
+
+<section class="band">
+  <h2>What the database holds</h2>
+  <p class="intro soft">A card and its printings are separate. That is why a search for rules text finds a card once, even if it was printed forty times. Row counts are from 29 December 2026, when the file was 191 MB.</p>
+  <table><thead><tr><th>Table</th><th class="n">Rows</th><th>Content</th></tr></thead><tbody id="tables"></tbody></table>
+</section>
+
+<section class="band panel">
+  <h2>Rules that keep it easy to change</h2>
+  <div class="cols four" id="rules" style="margin-top:26px"></div>
+</section>
+
+<section class="band">
+  <h2>Where new features go</h2>
+  <p class="intro soft">Entries marked “Idea” are not decided. They show where the work would start.</p>
+  <div class="cols" id="grow"></div>
+</section>
+
+<section class="band dark">
+  <h2>Weak spots to know about</h2>
+  <div class="cols four" id="limits" style="margin-top:26px"></div>
+</section>
+
+<section class="band panel">
+  <h2>How it got here</h2>
+  <div class="cols four" id="history" style="margin-top:26px"></div>
+</section>
+
+<script>
+{
+const data = JSON.parse(document.getElementById('data').textContent);
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const repo = 'https://github.com/fabue/magic-assistant';
+const file = (path) => `<a href="${repo}/blob/main/${esc(path)}"><code>${esc(path)}</code></a>`;
+const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
+
+$('stamp').innerHTML = `Describes the code of ${esc(data.asOf.date)}, version <a href="${repo}/tree/${esc(data.asOf.commit)}"><code>${esc(data.asOf.commit)}</code></a>.`;
+
+// The map. Columns start at 44, 212, 380 and 548.
+const zones = [['In your browser', 8, 112], ['Server: answers you', 144, 120], ['On your disk, in data/', 288, 62], ['Server: updates the cards', 374, 84]];
+const nodes = {
+  'app-page': ['Update button', 44, 34, 148, 28, 'website'], 'search-page': ['Search page', 212, 34, 148, 28, 'website'],
+  'explore-page': ['Explore page', 380, 34, 148, 28, 'website'], 'card-page': ['Card page', 548, 34, 148, 28, 'website'],
+  api: ['api.ts', 44, 82, 652, 26, 'website'], app: ['app.ts', 44, 168, 652, 26, 'server'],
+  query: ['query/', 44, 218, 148, 32, 'query-language'], search: ['search.ts', 212, 218, 148, 32, 'server'],
+  explore: ['explore.ts', 380, 218, 148, 32, 'server'], images: ['images.ts', 548, 218, 148, 32, 'server'],
+  db: ['cards.db', 44, 312, 484, 28, 'card-library'], files: ['images/', 548, 312, 148, 28, 'server'],
+  store: ['store.ts', 44, 398, 148, 32, 'card-library'], themes: ['themes.ts', 212, 398, 148, 32, 'card-library'],
+  import: ['import.ts', 380, 398, 148, 32, 'card-library'], source: ['scryfall.ts', 548, 398, 148, 32, 'card-library'],
+  scryfall: ['Scryfall, on the internet', 44, 482, 652, 28, 'card-library'],
+};
+// Each edge: its path, then where its step number sits.
+const edges = {
+  'app-page>api': ['M118 62V82', 118, 72], 'search-page>api': ['M286 62V82', 286, 72],
+  'explore-page>api': ['M454 62V82', 454, 72], 'card-page>api': ['M622 62V82', 622, 72],
+  'api>app': ['M370 108V168', 370, 134],
+  'app>search': ['M286 194V218', 286, 206], 'app>explore': ['M454 194V218', 454, 206], 'app>images': ['M622 194V218', 622, 206],
+  'search>query': ['M212 234H192', 202, 234], 'search>db': ['M286 250V312', 286, 276], 'explore>db': ['M454 250V312', 454, 276],
+  'images>files': ['M622 250V312', 622, 276], 'images>scryfall': ['M696 234H726V496H696', 726, 366],
+  'app>store': ['M44 181H14V414H44', 14, 300], 'store>source': ['M150 430V446H590V430', 370, 446],
+  'source>scryfall': ['M650 430V482', 650, 466], 'source>import': ['M548 414H528', 538, 414],
+  'import>themes': ['M380 414H360', 370, 414], 'import>db': ['M454 398V340', 454, 362], 'store>db': ['M118 398V340', 118, 362],
+};
+function draw(flow) {
+  const active = new Map();
+  flow.steps.forEach((step, index) => active.set(step.edge, index + 1));
+  const lit = new Set(flow.steps.flatMap((step) => step.edge.split('>')));
+  const order = Object.entries(edges).sort((a, b) => active.has(a[0]) - active.has(b[0]));
+  $('map').innerHTML = '<defs>' + [['a', 'var(--line)'], ['b', 'var(--hot)']].map(([id, fill]) =>
+      `<marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="${fill}"/></marker>`).join('') + '</defs>'
+    + zones.map(([label, y, h]) => `<rect class="zone" x="30" y="${y}" width="680" height="${h}"/>`).join('')
+    + order.map(([id, [path]]) => `<path class="edge${active.has(id) ? ' on' : ''}" d="${path}" marker-end="url(#${active.has(id) ? 'b' : 'a'})"/>`).join('')
+    + zones.map(([label, y]) => `<text class="zl" x="44" y="${y + 17}" font-size="13">${label}</text>`).join('')
+    + Object.entries(nodes).map(([id, [label, x, y, w, h, target]]) =>
+      `<a href="#${target}" class="node${lit.has(id) ? ' on' : ''}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/><text x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle" font-size="14" font-weight="500">${label}</text></a>`).join('')
+    + order.filter(([id]) => active.has(id)).map(([id, [, x, y]]) =>
+      `<circle cx="${x}" cy="${y}" r="10" fill="var(--hot)"/><text x="${x}" y="${y + 4.5}" text-anchor="middle" font-size="13" font-weight="600" style="fill:#111214">${active.get(id)}</text>`).join('');
+  $('steps').innerHTML = flow.steps.map((step, index) => `<li><b>${index + 1}</b><span>${esc(step.text)}</span></li>`).join('');
+  for (const button of $('tabs').children) button.setAttribute('aria-pressed', button.dataset.id === flow.id);
+}
+$('tabs').innerHTML = data.flows.map(({ id, title }) => `<button type="button" id="flow-${id}" data-id="${id}">${esc(title)}</button>`).join('');
+$('tabs').addEventListener('click', (event) => {
+  const flow = data.flows.find(({ id }) => id === event.target.dataset.id);
+  if (flow) draw(flow);
+});
+draw(data.flows[0]);
+
+const { query } = data;
+$('trace').innerHTML = [
+  ['You type', `<pre>${esc(query.text)}</pre>`],
+  ['parse.ts reads it into a tree', `<pre>${esc(query.tree)}</pre>`],
+  ['compile.ts turns the tree into SQL, shortened here', `<pre>${esc(query.sql)}</pre><p class="soft" style="margin-top:10px">Your words are passed separately as values, so a query can’t change the SQL itself.</p>`],
+  ['search.ts runs it', `<p class="big">${esc(query.count)}</p><p class="soft" style="margin-top:12px">${esc(query.note)}</p>`],
+].map(([title, body]) => `<div><h3>${title}</h3>${body}</div>`).join('');
+
+$('modules').innerHTML = data.modules.map(({ title, about, files }) => `<div class="group" id="${slug(title)}"><div><h3>${esc(title)}</h3><p class="soft">${esc(about)}</p></div>
+  <dl>${Object.entries(files).map(([path, text]) => `<dt>${file(path)}</dt><dd>${esc(text)}</dd>`).join('')}</dl></div>`).join('');
+$('tables').innerHTML = data.tables.map(({ name, rows, about }) =>
+  `<tr><td><code>${esc(name)}</code></td><td class="n">${rows.toLocaleString('en')}</td><td>${esc(about)}</td></tr>`).join('');
+const card = ({ title, text, status, files }) => `<div>${status ? `<span class="tag">${esc(status)}</span>` : ''}<h3>${esc(title)}</h3><p>${esc(text)}</p>${files ? `<p>Start in ${files.map(file).join(' and ')}</p>` : ''}</div>`;
+for (const id of ['rules', 'grow', 'limits']) $(id).innerHTML = data[id].map(card).join('');
+$('history').innerHTML = data.history.map(({ pr, title, text }) =>
+  `<div><h3>${esc(title)}</h3><p>${esc(text)}</p><p><a href="${repo}/pull/${pr}">Pull request ${pr}</a></p></div>`).join('');
+}
+</script>
+</body>
+</html>

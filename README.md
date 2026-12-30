@@ -48,6 +48,8 @@ two-sided card at a time.
 | `npm run typecheck` | Checks the types |
 | `npm run compare` | Compares the number of results with scryfall.com for a list of queries |
 
+`docs/architecture.html` explains how everything fits together. Open it in a browser. In short:
+
 - `server/model.ts` is our own card format. `server/sources/` translates a data source into it. To add another source,
   implement `CardSource`; nothing else depends on Scryfall's format, except the request headers for images.
 - `server/query/` turns a query into SQL.

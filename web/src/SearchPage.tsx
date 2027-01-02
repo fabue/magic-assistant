@@ -3,7 +3,7 @@ import type { CardSummary, SearchResponse, SortDirection, SortKey } from "../../
 import { search } from "./api.ts";
 import { CardImage, formatEur } from "./CardImage.tsx";
 import { FilterPanel } from "./FilterPanel.tsx";
-import { buildQuery, EMPTY_FILTERS, leftOutQuery, readFilters, writeFilters, type Filters } from "./filters.ts";
+import { buildQuery, EMPTY_FILTERS, hiddenCardsQuery, readFilters, writeFilters, type Filters } from "./filters.ts";
 import { followLink, navigate, searchUrl } from "./router.ts";
 import { TagExplorer } from "./TagExplorer.tsx";
 
@@ -34,8 +34,8 @@ export function SearchPage({ params, version }: { params: string; version: strin
   const direction = (current.get("dir") ?? defaultDirection) as SortDirection;
   const explore = current.get("explore");
 
-  const hiddenQuery = leftOutQuery(filters);
-  const showsHidden = current.get("show") === "left-out" && hiddenQuery !== null;
+  const hiddenQuery = hiddenCardsQuery(filters);
+  const showsHidden = current.get("show") === "hidden" && hiddenQuery !== null;
   const results = useResults(showsHidden ? hiddenQuery : buildQuery(filters), order, direction, version);
 
   const link = (changes: Record<string, string | null>) => {
@@ -58,8 +58,8 @@ export function SearchPage({ params, version }: { params: string; version: strin
         <div className="toolbar">
           <h1 role="status">{results.total === null ? "Searching…" : countCards(results.total)}</h1>
           {showsHidden
-            ? <p className="left-out">that your filters leave out <a href={link({ show: null })} onClick={followLink}>Back to results</a></p>
-            : <LeftOut query={hiddenQuery} version={version} href={link({ show: "left-out" })} />}
+            ? <p className="hidden-count">hidden because of their synergies <a href={link({ show: null })} onClick={followLink}>Back to results</a></p>
+            : <HiddenCount query={hiddenQuery} version={version} href={link({ show: "hidden" })} />}
           <div className="sorting">
             <label>
               Sort by{" "}
@@ -125,8 +125,8 @@ function useResults(query: string, order: SortKey, direction: SortDirection, ver
   };
 }
 
-/** Says how many cards "Leave out" hides, because a wrongly hidden card would otherwise go unnoticed. */
-function LeftOut({ query, version, href }: { query: string | null; version: string; href: string }) {
+/** Says how many cards "Hide synergies" hides, because a wrongly hidden card would otherwise go unnoticed. */
+function HiddenCount({ query, version, href }: { query: string | null; version: string; href: string }) {
   const [total, setTotal] = useState(0);
   useEffect(() => {
     setTotal(0);
@@ -137,8 +137,8 @@ function LeftOut({ query, version, href }: { query: string | null; version: stri
   }, [query, version]);
   if (query === null || total === 0) return null;
   return (
-    <p className="left-out">
-      {countCards(total)} left out <a href={href} onClick={followLink}>{total === 1 ? "Show it" : "Show them"}</a>
+    <p className="hidden-count">
+      {countCards(total)} hidden <a href={href} onClick={followLink}>{total === 1 ? "Show it" : "Show them"}</a>
     </p>
   );
 }

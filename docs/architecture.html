@@ -74,7 +74,7 @@ td code{white-space:nowrap}
 -->
 <script type="application/json" id="data">
 {
-  "asOf": { "commit": "1de007d", "date": "30 December 2026" },
+  "asOf": { "commit": "be57cd3", "date": "2 January 2027" },
   "flows": [
     { "id": "search", "title": "Search", "steps": [
       { "edge": "search-page>api", "text": "You change a filter. filters.ts turns all filters into one query, which the page never shows." },
@@ -105,7 +105,7 @@ td code{white-space:nowrap}
       { "edge": "store>source", "text": "It asks the data source for the latest release and stops if you already have it." },
       { "edge": "source>scryfall", "text": "The source downloads Scryfall’s card, tag and ruling files." },
       { "edge": "source>import", "text": "It translates every record into our own card format." },
-      { "edge": "import>themes", "text": "The import works out which cards rely on a theme, for “Leave out”." },
+      { "edge": "import>themes", "text": "The import works out which cards rely on a theme, for “Hide synergies”." },
       { "edge": "import>db", "text": "Everything goes into a second file, cards.db.new." },
       { "edge": "store>db", "text": "The new file replaces the old one only when it is complete. A failed update changes nothing." }
     ] }
@@ -122,7 +122,9 @@ td code{white-space:nowrap}
       "web/src/main.tsx": "Starts the website.",
       "web/src/App.tsx": "The frame around every page: navigation, data status and the first download.",
       "web/src/SearchPage.tsx": "The main page: filters, results and sorting.",
-      "web/src/FilterPanel.tsx": "All filters, including “Leave out”. Every change applies at once.",
+      "web/src/FilterPanel.tsx": "All filters, including “Hide synergies”. Every change applies at once.",
+      "web/src/TypeConditions.tsx": "The list of type conditions, and the popup that creates and edits one.",
+      "web/src/Chips.tsx": "Chosen values that go away with a click.",
       "web/src/TagExplorer.tsx": "Browsing goals and tags until one is chosen, and showing the chosen tag.",
       "web/src/CardPage.tsx": "One card with its printings, prices, rulings and tags.",
       "web/src/CardImage.tsx": "Shows a card image.",
@@ -181,7 +183,7 @@ td code{white-space:nowrap}
   "grow": [
     { "title": "A new search filter", "files": ["web/src/filters.ts", "web/src/FilterPanel.tsx", "server/query/compile.ts"], "text": "Add it to the panel and turn it into a query. The server already knows many filters that the panel doesn’t offer. If the data isn’t stored yet, also change the model, source, import and tables, and raise the table version." },
     { "title": "A new goal in the tag explorer", "files": ["server/goals.ts"], "text": "Add a title, a description and tags. Nothing else changes." },
-    { "title": "A new “Leave out” theme", "files": ["server/themes.ts"], "text": "Add its tags and, if needed, a text rule. Raise the table version, because themes are stored during the update." },
+    { "title": "A new “Hide synergies” theme", "files": ["server/themes.ts"], "text": "Add its tags and, if needed, a text rule. Raise the table version, because themes are stored during the update." },
     { "title": "Printing filters", "status": "Idea", "files": ["server/query/compile.ts", "server/search.ts"], "text": "Border, frame and prices are already stored for each printing. Mostly new filters and a sort order." },
     { "title": "Agent search", "status": "Idea", "files": ["server/app.ts"], "text": "A new module could turn a sentence into queries and run the existing search. The language model would be the first outside service needed while searching." },
     { "title": "Your collection", "status": "Idea", "files": ["server/store.ts"], "text": "A second database file that updates never touch, linked to cards by their card ID." }
@@ -197,7 +199,8 @@ td code{white-space:nowrap}
     { "pr": 2, "title": "Explore", "text": "Goals and the tag tree." },
     { "pr": 4, "title": "Leave out", "text": "Themes, worked out during the update." },
     { "pr": 5, "title": "Land groups and deck-building filters", "text": "Nicknames in their own file, and whole-word card types." },
-    { "pr": 7, "title": "Filters first", "text": "Filters replace the search box, and the tag explorer moves into them." }
+    { "pr": 7, "title": "Filters first", "text": "Filters replace the search box, and the tag explorer moves into them." },
+    { "pr": 8, "title": "Type conditions", "text": "Types and subtypes are combined with “or”, “and” and “not”. “Leave out” is now called “Hide synergies”." }
   ]
 }
 </script>

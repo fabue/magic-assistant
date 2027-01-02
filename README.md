@@ -20,13 +20,18 @@ or `npm run update-cards`, to get new cards and prices.
 Choose filters next to the results. Every change applies at once, and the address keeps your filters, so you can
 bookmark a search.
 
+**Card types** takes one or more conditions, and a card has to meet all of them. Each condition combines types and
+subtypes with "or" or "and", and can be turned around, such as "Artifact or Enchantment" and "Neither Equipment nor
+Aura". On two-sided cards, the types of both sides count.
+
 **What the card does** opens the tag explorer. Pick a goal, such as "Draw more cards", look at example cards, and go from
 broad to more specific kinds until one fits. **Choose** adds it to your filters. You can choose one at a time. The kinds
 are tags from the Scryfall community.
 
-**Leave out** hides cards that rely on a theme you don't play, such as artifacts or creature types. It combines the
+**Hide synergies** hides cards that rely on a theme you don't play, such as artifacts or creature types. It combines the
 community's tags with our own rules in `server/themes.ts`, so it can be wrong about a card. The results say how many
-cards were left out and can show them.
+cards are hidden and can show them. This differs from a type condition: "Not Artifact" hides all artifacts, while hiding
+artifact synergy hides the cards that only work well with other artifacts.
 
 Behind the filters, the server understands most of [Scryfall's search syntax](https://scryfall.com/docs/syntax), such as
 `f:commander mv<=2 otag:draw-engine`. The website writes these queries for you and never shows them. To add a filter to

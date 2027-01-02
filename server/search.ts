@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type {
-  CardDetail, CardFace, CardSummary, SearchResponse, SortDirection, SortKey,
+  CardDetail, CardFace, CardSummary, SearchResponse, SortDirection, SortKey, TypeWord,
 } from "../shared/types.ts";
 import { RARITIES, type SourceFace } from "./model.ts";
 import { compileQuery } from "./query/compile.ts";
@@ -103,11 +103,31 @@ export function getCard(db: DatabaseSync, cardId: string): CardDetail | null {
   };
 }
 
-/** Every word that appears in the type line of a playable card, such as "Legendary", "Creature" and "Elf". */
-export function listTypes(db: DatabaseSync): string[] {
-  const lines = db.prepare("SELECT DISTINCT type_line FROM cards WHERE id IN (SELECT card FROM legalities)").all();
-  const words = lines.flatMap((row) => String(row.type_line).split(/\s+/)).filter((word) => /\p{L}/u.test(word));
-  return [...new Set(words)].sort((a, b) => a.localeCompare(b));
+/**
+ * Every word in the type lines of playable cards. Subtypes come after the dash, as in "Artifact — Equipment".
+ * The counts include joke cards, as a search does, but words that only joke cards use are left out.
+ */
+export function listTypes(db: DatabaseSync): TypeWord[] {
+  const words = new Map<string, TypeWord>();
+  const playable = new Set<string>();
+  const lines = db.prepare(`SELECT type_line, COUNT(*) AS cards, MAX(id IN (SELECT card FROM legalities)) AS playable
+    FROM cards WHERE id IN (SELECT card FROM prints WHERE extra = 0) GROUP BY type_line ORDER BY playable DESC`).all();
+  for (const { type_line: line, cards, playable: isPlayable } of lines) {
+    const counted = new Set<string>();
+    for (const face of String(line).split(" // ")) {
+      face.split(" — ").forEach((part, index) => {
+        for (const name of part.split(/\s+/).filter(Boolean)) {
+          const word = words.get(name) ?? { name, subtype: index > 0, cards: 0 };
+          // A card with the same type on both sides is still one card.
+          if (!counted.has(name)) word.cards += Number(cards);
+          counted.add(name);
+          words.set(name, word);
+          if (isPlayable) playable.add(name);
+        }
+      });
+    }
+  }
+  return [...words.values()].filter((word) => playable.has(word.name)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function imageUrl(db: DatabaseSync, printId: string, side: "front" | "back", size: "grid" | "large"): string | null {

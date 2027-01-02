@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Theme } from "../../shared/types.ts";
-import { getThemes, getTypes } from "./api.ts";
-import type { Filters, LeaveOut } from "./filters.ts";
+import { getThemes } from "./api.ts";
+import { Chips } from "./Chips.tsx";
+import type { Filters, HideLevel } from "./filters.ts";
 import { SelectedTag } from "./TagExplorer.tsx";
+import { TypeConditions } from "./TypeConditions.tsx";
 
-const TYPES = ["artifact", "battle", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery"];
 const RARITIES = ["common", "uncommon", "rare", "mythic"];
 const FORMATS = ["commander", "standard", "pioneer", "modern", "legacy", "vintage", "pauper", "brawl"];
 const COLORS: [string, string][] = [["w", "White"], ["u", "Blue"], ["b", "Black"], ["r", "Red"], ["g", "Green"]];
@@ -18,15 +19,6 @@ export function FilterPanel({ filters, params, version, total, onChange, onClear
   filters: Filters; params: string; version: string; total: number | null;
   onChange: (changes: Partial<Filters>) => void; onClear: () => void;
 }) {
-  const [typeWords, setTypeWords] = useState<string[]>([]);
-  useEffect(() => { getTypes().then(setTypeWords).catch(() => { /* Only suggestions. */ }); }, [version]);
-
-  const choices = (key: "types" | "rarities", items: string[]) => items.map((item) => (
-    <label key={item} className="choice">
-      <input type="checkbox" checked={filters[key].includes(item)} onChange={() => onChange({ [key]: toggled(filters[key], item) })} />
-      {capitalize(item)}
-    </label>
-  ));
   const text = (key: "name" | "text" | "mvMin" | "mvMax" | "maxEur") => ({
     value: filters[key], onChange: (value: string) => onChange({ [key]: value }),
   });
@@ -39,9 +31,7 @@ export function FilterPanel({ filters, params, version, total, onChange, onClear
       </div>
       <label className="field">Card name<TextInput {...text("name")} type="search" /></label>
       <SelectedTag slug={filters.tag} params={params} version={version} onRemove={() => onChange({ tag: "" })} />
-      <fieldset className="two-columns"><legend>Card type</legend>{choices("types", TYPES)}</fieldset>
-      <WordPicker label="Subtype" placeholder="Such as Elf or Equipment" options={typeWords} selected={filters.subtypes} onChange={(subtypes) => onChange({ subtypes })} />
-      <WordPicker label="But not these types" placeholder="Such as Aura" options={typeWords} selected={filters.withoutTypes} onChange={(withoutTypes) => onChange({ withoutTypes })} />
+      <TypeConditions filters={filters} version={version} onChange={(typeConditions) => onChange({ typeConditions })} />
       <fieldset className="two-columns">
         <legend>Fits a commander with these colors</legend>
         {COLORS.map(([letter, name]) => (
@@ -73,9 +63,17 @@ export function FilterPanel({ filters, params, version, total, onChange, onClear
         <label className="field">to<TextInput {...text("mvMax")} type="number" min="0" /></label>
       </div>
       <label className="field">Price up to €<TextInput {...text("maxEur")} type="number" min="0" step="0.01" /></label>
-      <fieldset className="two-columns"><legend>Rarity</legend>{choices("rarities", RARITIES)}</fieldset>
+      <fieldset className="two-columns">
+        <legend>Rarity</legend>
+        {RARITIES.map((rarity) => (
+          <label key={rarity} className="choice">
+            <input type="checkbox" checked={filters.rarities.includes(rarity)} onChange={() => onChange({ rarities: toggled(filters.rarities, rarity) })} />
+            {capitalize(rarity)}
+          </label>
+        ))}
+      </fieldset>
       <label className="field">Rules text contains<TextInput {...text("text")} placeholder="draw a card" /></label>
-      <LeaveOutPicker filters={filters} onChange={onChange} />
+      <SynergyPicker filters={filters} onChange={onChange} />
       <a className="button primary show-results" href="#results" onClick={(event) => {
         event.preventDefault();
         document.getElementById("results")?.scrollIntoView();
@@ -111,58 +109,7 @@ function TextInput({ value, onChange, ...attributes }: { value: string; onChange
   );
 }
 
-/** Picks words from a long list. Only words from the list count, so a typing mistake can't empty the results. */
-function WordPicker({ label, placeholder, options, selected, onChange }: {
-  label: string; placeholder: string; options: string[]; selected: string[]; onChange: (words: string[]) => void;
-}) {
-  const id = useId();
-  const [text, setText] = useState("");
-  const [unknown, setUnknown] = useState(false);
-  const find = (word: string) => options.find((option) => option.toLowerCase() === word.trim().toLowerCase());
-  const add = (word: string) => {
-    const found = find(word);
-    setUnknown(!found && word.trim() !== "");
-    if (!found) return;
-    setText("");
-    if (!selected.includes(found)) onChange([...selected, found]);
-  };
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id} list={`${id}-options`} value={text} placeholder={placeholder} autoComplete="off" spellCheck={false}
-        aria-describedby={unknown ? `${id}-error` : undefined}
-        onChange={(event) => {
-          setText(event.target.value);
-          setUnknown(false);
-          // Browsers report a click on a suggestion as a replacement, or without any input type.
-          const { inputType } = event.nativeEvent as InputEvent;
-          if (!inputType || inputType === "insertReplacementText") add(event.target.value);
-        }}
-        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(text); } }}
-        onBlur={() => add(text)}
-      />
-      <datalist id={`${id}-options`}>
-        {options.filter((option) => !selected.includes(option)).map((option) => <option key={option} value={option} />)}
-      </datalist>
-      {unknown && <span id={`${id}-error`} className="field-error" role="alert">There is no type called “{text.trim()}”.</span>}
-      <Chips items={selected.map((word) => ({ id: word, label: word }))} onRemove={(word) => onChange(selected.filter((other) => other !== word))} />
-    </div>
-  );
-}
-
-function Chips({ items, onRemove }: { items: { id: string; label: string }[]; onRemove: (id: string) => void }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="tags">
-      {items.map(({ id, label }) => (
-        <button key={id} type="button" className="tag" aria-label={`Remove ${label}`} onClick={() => onRemove(id)}>{label} ×</button>
-      ))}
-    </div>
-  );
-}
-
-function LeaveOutPicker({ filters: { leaveOut, keep }, onChange }: {
+function SynergyPicker({ filters: { hide, keep }, onChange }: {
   filters: Filters; onChange: (changes: Partial<Filters>) => void;
 }) {
   const [themes, setThemes] = useState<Theme[]>([]);
@@ -170,25 +117,25 @@ function LeaveOutPicker({ filters: { leaveOut, keep }, onChange }: {
   if (themes.length === 0) return null;
 
   const setLevel = (theme: string, level: string) => {
-    const { [theme]: _, ...others } = leaveOut;
-    onChange({ leaveOut: level ? { ...others, [theme]: level as LeaveOut } : others });
+    const { [theme]: _, ...others } = hide;
+    onChange({ hide: level ? { ...others, [theme]: level as HideLevel } : others });
   };
   return (
-    <fieldset className="leave-out">
-      <legend>Leave out</legend>
+    <fieldset className="synergies">
+      <legend>Hide synergies</legend>
       {themes.map((theme) => {
         const kept = keep[theme.id] ?? [];
         const setKept = (tags: string[]) => onChange({ keep: { ...keep, [theme.id]: tags } });
         return (
-          <div key={theme.id} className="leave-out-theme">
+          <div key={theme.id} className="synergy">
             <label className="field">{theme.title}
-              <select value={leaveOut[theme.id] ?? ""} onChange={(event) => setLevel(theme.id, event.target.value)}>
-                <option value="">Don't leave out</option>
-                <option value="relies">Cards that rely on it</option>
-                <option value="mentions">Any card that mentions it</option>
+              <select value={hide[theme.id] ?? ""} onChange={(event) => setLevel(theme.id, event.target.value)}>
+                <option value="">Don't hide</option>
+                <option value="relies">Hide cards that rely on it</option>
+                <option value="mentions">Hide any card that mentions it</option>
               </select>
             </label>
-            {leaveOut[theme.id] && theme.keep.length > 0 && (
+            {hide[theme.id] && theme.keep.length > 0 && (
               <label className="field">But keep cards for
                 <select value="" onChange={(event) => setKept([...kept, event.target.value])}>
                   <option value="">{kept.length ? "Add another" : "No exceptions"}</option>
@@ -197,7 +144,7 @@ function LeaveOutPicker({ filters: { leaveOut, keep }, onChange }: {
                 </select>
               </label>
             )}
-            {leaveOut[theme.id] && (
+            {hide[theme.id] && (
               <Chips
                 items={theme.keep.filter(({ slug }) => kept.includes(slug)).map(({ slug, label }) => ({ id: slug, label }))}
                 onRemove={(slug) => setKept(kept.filter((other) => other !== slug))}

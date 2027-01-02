@@ -1,8 +1,8 @@
 /** Which cards of a theme to hide: cards that rely on it, or all cards that mention it. */
 export type HideLevel = "relies" | "mentions";
 
-/** One statement about the words of a card's type line, such as "Artifact or Enchantment". */
-export interface TypeCondition {
+/** One statement about a card, such as "Artifact or Enchantment". Its words are types, or the slugs of tags. */
+export interface Condition {
   words: string[];
   match: "any" | "all";
   /** Turns the whole statement around. */
@@ -14,7 +14,9 @@ export interface Filters {
   name: string;
   text: string;
   /** A card has to meet every one of these. */
-  typeConditions: TypeCondition[];
+  typeConditions: Condition[];
+  /** What the card does. A card has to meet every one of these, too. */
+  tagConditions: Condition[];
   identity: string[];
   /** Only cards that can be a commander. */
   commander: boolean;
@@ -22,8 +24,6 @@ export interface Filters {
   mvMin: string;
   mvMax: string;
   maxEur: string;
-  /** What the card does, chosen in the tag explorer. */
-  tag: string;
   /** By theme, such as { typal: "relies" }. */
   hide: Record<string, HideLevel>;
   /** By theme, the tags whose cards stay in even though the theme is hidden. */
@@ -31,24 +31,25 @@ export interface Filters {
 }
 
 export const EMPTY_FILTERS: Filters = {
-  name: "", text: "", typeConditions: [], identity: [], commander: false, rarities: [],
-  mvMin: "", mvMax: "", maxEur: "", tag: "", hide: {}, keep: {},
+  name: "", text: "", typeConditions: [], tagConditions: [], identity: [], commander: false, rarities: [],
+  mvMin: "", mvMax: "", maxEur: "", hide: {}, keep: {},
 };
 
-const TEXTS = { name: "name", text: "text", mvMin: "mv-min", mvMax: "mv-max", maxEur: "max-eur", tag: "tag" } as const;
+const TEXTS = { name: "name", text: "text", mvMin: "mv-min", mvMax: "mv-max", maxEur: "max-eur" } as const;
 const LISTS = { identity: "colors", rarities: "rarity" } as const;
 const entries = <T extends object>(object: T) => Object.entries(object) as [keyof T, string][];
 
 // A condition looks like "any:Artifact,Enchantment" or "not-all:Elf,Goblin".
-const writeCondition = ({ words, match, not }: TypeCondition) => `${not ? "not-" : ""}${match}:${words.join(",")}`;
-function readCondition(text: string): TypeCondition[] {
+const writeCondition = ({ words, match, not }: Condition) => `${not ? "not-" : ""}${match}:${words.join(",")}`;
+function readCondition(text: string): Condition[] {
   const [, not, match, list] = /^(not-)?(any|all):(.+)$/.exec(text) ?? [];
   const words = list?.split(",").filter(Boolean) ?? [];
-  return words.length ? [{ words, match: match as TypeCondition["match"], not: Boolean(not) }] : [];
+  return words.length ? [{ words, match: match as Condition["match"], not: Boolean(not) }] : [];
 }
 
 /** Says in words what a condition means. */
-export function describeCondition({ words, match, not }: TypeCondition): string {
+export function describeCondition({ words: all, match, not }: Condition, name = (word: string) => word): string {
+  const words = all.map(name);
   if (words.length === 1) return not ? `Not ${words[0]}` : words[0]!;
   if (match === "any") return not ? `Neither ${words.join(" nor ")}` : words.join(" or ");
   return not ? `Not ${words.join(" and ")} together` : words.join(" and ");
@@ -57,7 +58,8 @@ export function describeCondition({ words, match, not }: TypeCondition): string 
 /** Reads the filters from an address. */
 export function readFilters(params: URLSearchParams): Filters {
   const filters: Filters = { ...EMPTY_FILTERS, commander: params.has("commander"),
-    typeConditions: params.getAll("type").flatMap(readCondition), hide: {}, keep: {} };
+    typeConditions: params.getAll("type").flatMap(readCondition),
+    tagConditions: params.getAll("does").flatMap(readCondition), hide: {}, keep: {} };
   const list = (name: string) => (params.get(name) ?? "").split(",").filter(Boolean);
   for (const [key, name] of entries(TEXTS)) filters[key] = params.get(name) ?? "";
   for (const [key, name] of entries(LISTS)) filters[key] = list(name);
@@ -77,6 +79,7 @@ export function writeFilters(filters: Filters): URLSearchParams {
   for (const [key, name] of entries(TEXTS)) add(name, filters[key]);
   for (const [key, name] of entries(LISTS)) add(name, filters[key].join(","));
   for (const condition of filters.typeConditions) params.append("type", writeCondition(condition));
+  for (const condition of filters.tagConditions) params.append("does", writeCondition(condition));
   add("commander", filters.commander ? "yes" : "");
   for (const [theme, level] of Object.entries(filters.hide)) {
     add(`without-${theme}`, level);
@@ -91,8 +94,8 @@ const words = (text: string) => text.replaceAll('"', "").split(/\s+/).filter(Boo
 const amount = (key: string, value: string) => /^\d+(\.\d+)?$/.test(value) && `${key}${value}`;
 const anyOf = (terms: string[]) => (terms.length > 1 ? `(${terms.join(" or ")})` : terms);
 
-function typeQuery({ words, match, not }: TypeCondition): string {
-  const terms = words.map((word) => `t:${quote(word)}`);
+function conditionQuery(filter: "t" | "otag", { words, match, not }: Condition): string {
+  const terms = words.map((word) => `${filter}:${quote(word)}`);
   return `${not ? "-" : ""}${terms.length > 1 ? `(${terms.join(match === "any" ? " or " : " ")})` : terms[0]}`;
 }
 
@@ -116,10 +119,10 @@ function withoutThemes(filters: Filters) {
     filters.identity.length && `id:${quote(filters.identity.join(""))}`,
     filters.commander && "is:commander",
     ...mv,
-    ...filters.typeConditions.map(typeQuery),
+    ...filters.typeConditions.map((condition) => conditionQuery("t", condition)),
     anyOf(filters.rarities.map((rarity) => `r:${quote(rarity)}`)),
     text && `o:${quote(text)}`,
-    filters.tag && `otag:${quote(filters.tag)}`,
+    ...filters.tagConditions.map((condition) => conditionQuery("otag", condition)),
     amount("eur<=", filters.maxEur),
   ];
 }

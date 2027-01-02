@@ -25,9 +25,9 @@ bookmark a search. The site only finds cards that are legal in Commander.
 subtypes with "or" or "and", and can be turned around, such as "Artifact or Enchantment" and "Neither Equipment nor
 Aura". On two-sided cards, the types of both sides count.
 
-**What the card does** opens the tag explorer. Pick a goal, such as "Draw more cards", look at example cards, and go from
-broad to more specific kinds until one fits. **Choose** adds it to your filters. You can choose one at a time. The kinds
-are tags from the Scryfall community.
+**What the card does** works the same way. Its popup is the tag explorer: pick a goal, such as "Draw more cards", look at
+example cards, and go from broad to more specific kinds. **Choose** adds a kind to the condition, so you can join several
+or exclude them. The kinds are tags from the Scryfall community.
 
 **Hide synergies** hides cards that rely on a theme you don't play, such as artifacts or creature types. It combines the
 community's tags with our own rules in `server/themes.ts`, so it can be wrong about a card. The results say how many

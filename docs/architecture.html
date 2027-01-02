@@ -92,7 +92,7 @@ td code{white-space:nowrap}
 -->
 <script type="application/json" id="data">
 {
-  "asOf": { "commit": "be57cd3", "date": "2 January 2027" },
+  "asOf": { "commit": "e06c261", "date": "2 January 2027" },
   "components": [
     { "name": "Website", "job": "Where you choose filters, explore what cards do and look at single cards.", "tech": "React and TypeScript, in the browser", "link": "asks for cards", "protocol": "HTTP, JSON" },
     { "name": "Search service", "job": "Finds the cards that fit your filters and sends them to the website.", "tech": "Node.js with the Hono web framework", "link": "looks them up in", "protocol": "SQL" },
@@ -112,7 +112,7 @@ td code{white-space:nowrap}
       { "edge": "explore-page>api", "text": "You pick a goal, such as “Draw more cards”. Goals are a list we wrote ourselves." },
       { "edge": "api>app", "text": "The browser asks for /api/explore/goal/draw." },
       { "edge": "app>explore", "text": "The server looks up which community tags belong to that goal." },
-      { "edge": "explore>db", "text": "It reads those tags and their popular example cards. Choosing a tag adds it to your filters, which leads back to Search." }
+      { "edge": "explore>db", "text": "It reads those tags and their popular example cards. Choosing tags builds a condition for your filters, which leads back to Search." }
     ] },
     { "id": "image", "title": "Show an image", "steps": [
       { "edge": "card-page>api", "text": "A page shows a card. The image address points to our own server, not to Scryfall." },
@@ -148,9 +148,10 @@ td code{white-space:nowrap}
       "web/src/App.tsx": "The frame around every page: navigation, data status and the first download.",
       "web/src/SearchPage.tsx": "The main page: filters, results and sorting.",
       "web/src/FilterPanel.tsx": "All filters, including “Hide synergies”. Every change applies at once.",
-      "web/src/TypeConditions.tsx": "The list of type conditions, and the popup that creates and edits one.",
+      "web/src/Conditions.tsx": "A list of conditions, and the popup that creates and edits one. Types and tags share it.",
+      "web/src/TypeConditions.tsx": "Choosing types and subtypes in that popup.",
       "web/src/Chips.tsx": "Chosen values that go away with a click.",
-      "web/src/TagExplorer.tsx": "Browsing goals and tags until one is chosen, and showing the chosen tag.",
+      "web/src/TagExplorer.tsx": "Browsing goals and choosing tags in that popup.",
       "web/src/CardPage.tsx": "One card with its printings, prices, rulings and tags.",
       "web/src/CardImage.tsx": "Shows a card image.",
       "web/src/filters.ts": "Keeps the filters in the address and turns them into a query.",
@@ -225,7 +226,8 @@ td code{white-space:nowrap}
     { "pr": 4, "title": "Leave out", "text": "Themes, worked out during the update." },
     { "pr": 5, "title": "Land groups and deck-building filters", "text": "Nicknames in their own file, and whole-word card types." },
     { "pr": 7, "title": "Filters first", "text": "Filters replace the search box, and the tag explorer moves into them." },
-    { "pr": 8, "title": "Type conditions", "text": "Types and subtypes are combined with “or”, “and” and “not”. “Leave out” is now called “Hide synergies”, and the site only shows Commander cards." }
+    { "pr": 8, "title": "Type conditions", "text": "Types and subtypes are combined with “or”, “and” and “not”. “Leave out” is now called “Hide synergies”, and the site only shows Commander cards." },
+    { "pr": 10, "title": "Tag conditions", "text": "Tags are combined and excluded in the same popup as types." }
   ]
 }
 </script>

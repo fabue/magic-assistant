@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Magic Assistant architecture</title>
-<meta name="claude:search" content="Architecture overview of Magic Assistant, a local search site for Magic: The Gathering cards. A simple diagram shows the five components and how they connect. An interactive system map shows how a search, the tag explorer, an image and a card update travel through the code. Below it: one query step by step, every source file, the database tables, design rules and where new features go. Also a codebase guide or developer onboarding page.">
+<meta name="claude:search" content="Architecture overview of Magic Assistant, a local search site for Magic: The Gathering cards. A simple diagram shows the five components, their technology and the protocols between them. An interactive system map shows how a search, the tag explorer, an image and a card update travel through the code. Below it: one query step by step, every source file, the database tables, design rules and where new features go. Also a codebase guide or developer onboarding page.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
@@ -60,13 +60,16 @@ td.n,th.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .zl{paint-order:stroke;stroke:var(--bg);stroke-width:6px}
 td code{white-space:nowrap}
 .four{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
-.parts{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr) 84px minmax(0,1fr) 84px minmax(0,1fr) 84px minmax(0,1fr);margin-top:28px}
+.parts{display:grid;grid-template-columns:minmax(0,1fr) 96px minmax(0,1fr) 96px minmax(0,1fr) 96px minmax(0,1fr) 96px minmax(0,1fr);margin-top:28px}
 .parts{grid-template-rows:auto auto 16px}
 .home{grid-column:1/8;grid-row:1/4;max-width:none;border:1px solid var(--line);padding:10px 16px 0;font-size:14px}
 .away{grid-column:9;grid-row:1;padding:11px 0 6px;font-size:14px}
 .part{grid-row:2;background:var(--ink);color:var(--bg);padding:18px 16px 20px}
 .part h3{font-size:19px;line-height:1.2}
 .part p{margin-top:8px;font-size:15px;line-height:1.45}
+.part{display:flex;flex-direction:column}
+.part .tech{margin-top:auto;padding-top:14px;font-size:14px;font-weight:600}
+.join b{display:block;font-weight:600}
 .part.out{background:none;color:inherit;border:2px dashed var(--ink)}
 .part:nth-of-type(1){margin-left:16px}.part.last{margin-right:16px}
 .join{grid-row:2;align-self:center;text-align:center;font-size:14px;line-height:1.25;padding:0 6px}
@@ -91,11 +94,11 @@ td code{white-space:nowrap}
 {
   "asOf": { "commit": "be57cd3", "date": "2 January 2027" },
   "components": [
-    { "name": "Website", "job": "Where you choose filters, explore what cards do and look at single cards.", "link": "asks for cards" },
-    { "name": "Search service", "job": "Finds the cards that fit your filters and sends them to the website.", "link": "looks them up in" },
-    { "name": "Card library", "job": "Keeps all cards, printings, prices and tags, so searches work without the internet.", "link": "fills", "back": true },
-    { "name": "Updater", "job": "Gets new cards and prices when you ask for them, and replaces the library in one go.", "link": "downloads from" },
-    { "name": "Scryfall", "job": "The public source of card data, community tags and images.", "outside": true }
+    { "name": "Website", "job": "Where you choose filters, explore what cards do and look at single cards.", "tech": "React and TypeScript, in the browser", "link": "asks for cards", "protocol": "HTTP, JSON" },
+    { "name": "Search service", "job": "Finds the cards that fit your filters and sends them to the website.", "tech": "Node.js with the Hono web framework", "link": "looks them up in", "protocol": "SQL" },
+    { "name": "Card library", "job": "Keeps all cards, printings, prices and tags, so searches work without the internet.", "tech": "SQLite, a relational database in one file", "link": "fills", "protocol": "SQL", "back": true },
+    { "name": "Updater", "job": "Gets new cards and prices when you ask for them, and replaces the library in one go.", "tech": "Node.js, in the same program as the search service", "link": "downloads from", "protocol": "HTTPS, zipped JSON" },
+    { "name": "Scryfall", "job": "The public source of card data, community tags and images.", "tech": "Public web API with bulk files", "outside": true }
   ],
   "flows": [
     { "id": "search", "title": "Search", "steps": [
@@ -229,7 +232,8 @@ td code{white-space:nowrap}
   <p class="lede">The site has two halves that meet at one database file on your computer. One half fills it from Scryfall, the other answers your searches from it.</p>
   <p class="stamp soft" id="stamp"></p>
   <div class="parts" id="parts"></div>
-  <p class="note soft">One exception: the search service gets a card image from Scryfall itself the first time you see it, then keeps it on your computer.</p>
+  <p class="note soft">One exception: the search service gets a card image from Scryfall itself the first time you see it, then keeps it as a file on your computer. This also uses HTTPS.</p>
+  <p class="soft">SQL is a language, not a network protocol. SQLite runs inside the server program and reads the file directly, so there is no separate database server.</p>
   <h2 class="follow">Follow a request through the code</h2>
   <div class="tabs" id="tabs" role="group" aria-label="Choose what to follow on the map"></div>
   <div class="stage">
@@ -288,10 +292,10 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
 
 $('stamp').innerHTML = `Describes the code of ${esc(data.asOf.date)}, version <a href="${repo}/tree/${esc(data.asOf.commit)}"><code>${esc(data.asOf.commit)}</code></a>.`;
 
-$('parts').innerHTML = '<p class="home">On your computer</p>' + data.components.map(({ name, job, link, back, outside }, index, all) =>
+$('parts').innerHTML = '<p class="home">On your computer</p>' + data.components.map(({ name, job, tech, link, protocol, back, outside }, index, all) =>
   (outside ? '<p class="away">On the internet</p>' : '')
-  + `<div class="part${outside ? ' out' : ''}${all[index + 1]?.outside ? ' last' : ''}" style="grid-column:${2 * index + 1}"><h3>${esc(name)}</h3><p>${esc(job)}</p></div>`
-  + (link ? `<div class="join" style="grid-column:${2 * index + 2}">${esc(link)}<i aria-hidden="true">${back ? '←' : '→'}</i></div>` : '')).join('');
+  + `<div class="part${outside ? ' out' : ''}${all[index + 1]?.outside ? ' last' : ''}" style="grid-column:${2 * index + 1}"><h3>${esc(name)}</h3><p>${esc(job)}</p><p class="tech">${esc(tech)}</p></div>`
+  + (link ? `<div class="join" style="grid-column:${2 * index + 2}">${esc(link)}<i aria-hidden="true">${back ? '←' : '→'}</i><b>${esc(protocol)}</b></div>` : '')).join('');
 
 // The map. Columns start at 44, 212, 380 and 548.
 const zones = [['In your browser', 8, 112], ['Server: answers you', 144, 120], ['On your disk, in data/', 288, 62], ['Server: updates the cards', 374, 84]];

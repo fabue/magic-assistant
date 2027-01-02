@@ -63,11 +63,18 @@ export interface CardDetail {
   tags: { slug: string; label: string; description: string | null }[];
 }
 
-/** Something a deck can be built around, so cards that rely on it can be left out. */
+/** A word of the type line, such as "Artifact" or the subtype "Equipment". */
+export interface TypeWord {
+  name: string;
+  subtype: boolean;
+  cards: number;
+}
+
+/** Something a deck can be built around, so cards that rely on it can be hidden. */
 export interface Theme {
   id: string;
   title: string;
-  /** Parts of the theme that can be kept while the rest is left out, such as one creature type. */
+  /** Parts of the theme that can be kept while the rest is hidden, such as one creature type. */
   keep: { slug: string; label: string }[];
 }
 

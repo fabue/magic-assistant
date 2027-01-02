@@ -1,8 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import type {
-  CardDetail, CardFace, CardSummary, SearchResponse, SortDirection, SortKey,
+  CardDetail, CardFace, CardSummary, SearchResponse, SortDirection, SortKey, TypeWord,
 } from "../shared/types.ts";
 import { RARITIES, type SourceFace } from "./model.ts";
+import { COMMANDER_CARDS } from "./db.ts";
 import { compileQuery } from "./query/compile.ts";
 
 export const PAGE_SIZE = 60;
@@ -103,11 +104,25 @@ export function getCard(db: DatabaseSync, cardId: string): CardDetail | null {
   };
 }
 
-/** Every word that appears in the type line of a playable card, such as "Legendary", "Creature" and "Elf". */
-export function listTypes(db: DatabaseSync): string[] {
-  const lines = db.prepare("SELECT DISTINCT type_line FROM cards WHERE id IN (SELECT card FROM legalities)").all();
-  const words = lines.flatMap((row) => String(row.type_line).split(/\s+/)).filter((word) => /\p{L}/u.test(word));
-  return [...new Set(words)].sort((a, b) => a.localeCompare(b));
+/** Every word in the type lines of Commander cards. Subtypes come after the dash, as in "Artifact — Equipment". */
+export function listTypes(db: DatabaseSync): TypeWord[] {
+  const words = new Map<string, TypeWord>();
+  const lines = db.prepare(`SELECT type_line, COUNT(*) AS cards FROM cards WHERE id IN (${COMMANDER_CARDS}) GROUP BY type_line`).all();
+  for (const { type_line: line, cards } of lines) {
+    const counted = new Set<string>();
+    for (const face of String(line).split(" // ")) {
+      face.split(" — ").forEach((part, index) => {
+        for (const name of part.split(/\s+/).filter(Boolean)) {
+          const word = words.get(name) ?? { name, subtype: index > 0, cards: 0 };
+          // A card with the same type on both sides is still one card.
+          if (!counted.has(name)) word.cards += Number(cards);
+          counted.add(name);
+          words.set(name, word);
+        }
+      });
+    }
+  }
+  return [...words.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function imageUrl(db: DatabaseSync, printId: string, side: "front" | "back", size: "grid" | "large"): string | null {

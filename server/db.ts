@@ -2,7 +2,11 @@ import { DatabaseSync } from "node:sqlite";
 import { withTilde } from "./text.ts";
 
 /** Raise this when the tables change. Older databases are then downloaded again. */
-export const SCHEMA_VERSION = "3";
+export const SCHEMA_VERSION = "4";
+
+/** The cards that the site is about. Use it inside "IN (…)". */
+export const COMMANDER_CARDS = `SELECT card FROM legalities WHERE format = 'commander' AND status = 'legal'
+  INTERSECT SELECT card FROM prints WHERE extra = 0`;
 
 const SCHEMA = `
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;

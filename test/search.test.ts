@@ -175,8 +175,11 @@ test("uses the cheapest printing for the price", () => {
   expect(searchCards(db, { query: "!\"outlawed gem\"" }).cards[0]!.minEur).toBeNull();
 });
 
-test("lists the words of type lines, without those of tokens", () => {
-  expect(listTypes(db)).toEqual([
-    "Artifact", "Coward", "Creature", "Elf", "Equipment", "Instant", "Land", "Legendary", "Merfolk", "Noble",
-  ]);
+test("lists types and subtypes, without those of tokens", () => {
+  const types = listTypes(db);
+  const names = (subtype: boolean) => types.filter((type) => type.subtype === subtype).map((type) => type.name);
+  expect(names(false)).toEqual(["Artifact", "Creature", "Instant", "Land", "Legendary"]);
+  expect(names(true)).toEqual(["Coward", "Elf", "Equipment", "Merfolk", "Noble"]);
+  // The card with two equal sides counts once.
+  expect(types.find((type) => type.name === "Coward")!.cards).toBe(1);
 });

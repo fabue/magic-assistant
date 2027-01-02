@@ -20,7 +20,7 @@ interface ThemeDefinition {
   incidentalTags?: string[];
   /** Tags that only group other tags, so they say nothing on their own. */
   groupTags?: string[];
-  /** The narrower tags of this one can be kept while the rest of the theme is left out. */
+  /** The narrower tags of this one can be kept while the rest of the theme is hidden. */
   keepFrom?: string;
 }
 
@@ -68,7 +68,7 @@ export const THEMES: ThemeDefinition[] = [
     reliesByText: reliesOnArtifacts,
   },
   {
-    id: "typal", title: "Creature types (typal)", aliases: ["tribal", "kindred"],
+    id: "typal", title: "Creature type synergy (typal)", aliases: ["tribal", "kindred"],
     tags: ["typal", "hate-typal"],
     // Cards that amass bring their own Army.
     incidentalTags: ["typal-army", "hate-typal"],

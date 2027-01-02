@@ -1,4 +1,4 @@
-import type { CardDetail, Goal, GoalPage, SearchResponse, Status, TagPage, Theme } from "../../shared/types.ts";
+import type { CardDetail, Goal, GoalPage, SearchResponse, Status, TagPage, Theme, TypeWord } from "../../shared/types.ts";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -20,7 +20,7 @@ export const search = (params: Record<string, string>, signal: AbortSignal) =>
   request<SearchResponse>(`/search?${new URLSearchParams(params)}`, { signal });
 export const getCard = (id: string, signal: AbortSignal) =>
   request<CardDetail>(`/cards/${encodeURIComponent(id)}`, { signal });
-export const getTypes = () => request<string[]>("/types");
+export const getTypes = () => request<TypeWord[]>("/types");
 export const getThemes = () => request<Theme[]>("/themes");
 export const getGoals = () => request<Goal[]>("/explore");
 export const getGoal = (id: string) => request<GoalPage>(`/explore/goal/${encodeURIComponent(id)}`);

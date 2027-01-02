@@ -55,8 +55,8 @@ export function followLink(event: React.MouseEvent<HTMLAnchorElement>): void {
 /** The address of the search page. Its parameters hold the filters. */
 export const searchUrl = (params: URLSearchParams) => (params.size ? `/?${params}` : "/");
 
-/** Opens the tag explorer, such as at "goal/draw" or "tag/ramp", and keeps the filters chosen so far. */
-export function exploreUrl(params: string, path = "goals"): string {
+/** Opens the tag explorer, such as at "tag/ramp", and keeps the filters chosen so far. */
+export function exploreUrl(params: string, path: string): string {
   const next = new URLSearchParams(params);
   next.delete("show");
   next.set("explore", path);

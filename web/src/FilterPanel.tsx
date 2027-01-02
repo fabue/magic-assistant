@@ -3,7 +3,7 @@ import type { Theme } from "../../shared/types.ts";
 import { getThemes } from "./api.ts";
 import { Chips } from "./Chips.tsx";
 import type { Filters, HideLevel } from "./filters.ts";
-import { SelectedTag } from "./TagExplorer.tsx";
+import { TagConditions } from "./TagExplorer.tsx";
 import { TypeConditions } from "./TypeConditions.tsx";
 
 const RARITIES = ["common", "uncommon", "rare", "mythic"];
@@ -14,9 +14,9 @@ const toggled = (list: string[], item: string) =>
   list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
 
 /** The filters next to the results. Every change applies at once. */
-export function FilterPanel({ filters, params, version, total, onChange, onClear }: {
-  filters: Filters; params: string; version: string; total: number | null;
-  onChange: (changes: Partial<Filters>) => void; onClear: () => void;
+export function FilterPanel({ filters, version, explore, total, onChange, onExplored, onClear }: {
+  filters: Filters; version: string; explore: string | null; total: number | null;
+  onChange: (changes: Partial<Filters>) => void; onExplored: () => void; onClear: () => void;
 }) {
   const text = (key: "name" | "text" | "mvMin" | "mvMax" | "maxEur") => ({
     value: filters[key], onChange: (value: string) => onChange({ [key]: value }),
@@ -29,7 +29,7 @@ export function FilterPanel({ filters, params, version, total, onChange, onClear
         <button type="button" className="quiet" onClick={onClear}>Clear all</button>
       </div>
       <label className="field">Card name<TextInput {...text("name")} type="search" /></label>
-      <SelectedTag slug={filters.tag} params={params} version={version} onRemove={() => onChange({ tag: "" })} />
+      <TagConditions filters={filters} version={version} explore={explore} onChange={(tagConditions) => onChange({ tagConditions })} onExplored={onExplored} />
       <TypeConditions filters={filters} version={version} onChange={(typeConditions) => onChange({ typeConditions })} />
       <fieldset className="two-columns">
         <legend>Fits a commander with these colors</legend>

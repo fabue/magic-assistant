@@ -5,7 +5,6 @@ import { CardImage, formatEur } from "./CardImage.tsx";
 import { FilterPanel } from "./FilterPanel.tsx";
 import { buildQuery, EMPTY_FILTERS, hiddenCardsQuery, readFilters, writeFilters, type Filters } from "./filters.ts";
 import { followLink, navigate, searchUrl } from "./router.ts";
-import { TagExplorer } from "./TagExplorer.tsx";
 
 const SORTS: [SortKey, string, SortDirection][] = [
   ["edhrec", "Commander popularity", "asc"],
@@ -22,7 +21,7 @@ const SORTS: [SortKey, string, SortDirection][] = [
 function changeFilters(changes: Partial<Filters>): void {
   const old = new URLSearchParams(location.search);
   const next = writeFilters({ ...readFilters(old), ...changes });
-  for (const key of ["order", "dir", "explore"]) if (old.has(key)) next.set(key, old.get(key)!);
+  for (const key of ["order", "dir"]) if (old.has(key)) next.set(key, old.get(key)!);
   navigate(searchUrl(next), { replace: true });
 }
 
@@ -32,7 +31,6 @@ export function SearchPage({ params, version }: { params: string; version: strin
   const order = (current.get("order") ?? "edhrec") as SortKey;
   const defaultDirection = SORTS.find(([key]) => key === order)?.[2] ?? "asc";
   const direction = (current.get("dir") ?? defaultDirection) as SortDirection;
-  const explore = current.get("explore");
 
   const hiddenQuery = hiddenCardsQuery(filters);
   const showsHidden = current.get("show") === "hidden" && hiddenQuery !== null;
@@ -48,13 +46,12 @@ export function SearchPage({ params, version }: { params: string; version: strin
   };
 
   return (
-    <div className={explore ? "search-page exploring" : "search-page"}>
+    <div className="search-page">
       <FilterPanel
-        filters={filters} params={params} version={version} total={results.total}
-        onChange={changeFilters} onClear={() => changeFilters(EMPTY_FILTERS)}
+        filters={filters} version={version} explore={current.get("explore")} total={results.total}
+        onChange={changeFilters} onExplored={() => changeFilters({})} onClear={() => changeFilters(EMPTY_FILTERS)}
       />
-      {explore && <TagExplorer path={explore} params={params} selected={filters.tag} version={version} />}
-      <section id="results" aria-label="Results" aria-busy={results.stale} hidden={explore !== null}>
+      <section id="results" aria-label="Results" aria-busy={results.stale}>
         <div className="toolbar">
           <h1 role="status">{results.total === null ? "Searching…" : countCards(results.total)}</h1>
           {showsHidden

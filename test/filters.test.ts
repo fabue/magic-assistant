@@ -1,23 +1,23 @@
 import { expect, test } from "vitest";
 import { parseQuery } from "../server/query/parse.ts";
 import {
-  buildQuery, describeCondition, EMPTY_FILTERS, hiddenCardsQuery, readFilters, writeFilters, type Filters, type TypeCondition,
+  buildQuery, describeCondition, EMPTY_FILTERS, hiddenCardsQuery, readFilters, writeFilters, type Filters, type Condition,
 } from "../web/src/filters.ts";
 
-const condition = (words: string[], match: "any" | "all" = "any", not = false): TypeCondition => ({ words, match, not });
+const condition = (words: string[], match: "any" | "all" = "any", not = false): Condition => ({ words, match, not });
 
 const FULL: Filters = {
   name: "mossy scribe", text: "draw a card",
   typeConditions: [condition(["Artifact", "Creature"]), condition(["Elf", "Urza’s"], "all"), condition(["Equipment"], "any", true)],
   identity: ["w", "u"], commander: true, rarities: ["rare", "mythic"],
-  mvMin: "1", mvMax: "2", maxEur: "0.5", tag: "draw-engine",
+  mvMin: "1", mvMax: "2", maxEur: "0.5", tagConditions: [condition(["draw-engine", "ramp"]), condition(["typal"], "any", true)],
   hide: { artifacts: "mentions", typal: "relies" }, keep: { typal: ["typal-elf", "typal-cat"] },
 };
 
 test("writes the query for the filters", () => {
   expect(buildQuery(EMPTY_FILTERS)).toBe("f:commander");
   expect(buildQuery(FULL)).toBe("f:commander name:mossy name:scribe id:wu is:commander mv>=1 mv<=2 (t:Artifact or t:Creature) "
-    + '(t:Elf t:"Urza’s") -t:Equipment (r:rare or r:mythic) o:"draw a card" otag:draw-engine eur<=0.5 '
+    + '(t:Elf t:"Urza’s") -t:Equipment (r:rare or r:mythic) o:"draw a card" (otag:draw-engine or otag:ramp) -otag:typal eur<=0.5 '
     + "-mentions:artifacts -(theme:typal -otag:typal-elf -otag:typal-cat)");
   expect(buildQuery({ ...EMPTY_FILTERS, mvMin: "3", mvMax: "3" })).toBe("f:commander mv=3");
 });
@@ -27,7 +27,7 @@ test("typed text is never read as search syntax", () => {
     .toBe('f:commander name:"-t:elf" name:or o:"say hi"');
   expect(buildQuery({ ...EMPTY_FILTERS, name: '"', text: ' " ', maxEur: "-", mvMin: "1e9" })).toBe("f:commander");
   const odd = ") or (";
-  const query = buildQuery({ ...EMPTY_FILTERS, name: odd, text: odd, typeConditions: [condition([odd, odd], "all", true)], tag: odd, rarities: [odd] });
+  const query = buildQuery({ ...EMPTY_FILTERS, name: odd, text: odd, typeConditions: [condition([odd, odd], "all", true)], tagConditions: [condition([odd])], rarities: [odd] });
   expect(parseQuery(query)).toMatchObject({ kind: "and" });
 });
 
@@ -49,8 +49,12 @@ test.each([
   expect(describeCondition(typeCondition)).toBe(description);
 });
 
+test("uses plain names for tags", () => {
+  expect(describeCondition(condition(["ramp", "draw"], "any", true), (slug) => `“${slug}”`)).toBe("Neither “ramp” nor “draw”");
+});
+
 test("finds the cards that a theme hides", () => {
-  expect(hiddenCardsQuery({ ...EMPTY_FILTERS, tag: "ramp" })).toBeNull();
+  expect(hiddenCardsQuery({ ...EMPTY_FILTERS, tagConditions: [condition(["ramp"])] })).toBeNull();
   expect(hiddenCardsQuery({ ...EMPTY_FILTERS, mvMax: "1", hide: { typal: "relies" } })).toBe("f:commander mv<=1 theme:typal");
   expect(hiddenCardsQuery({ ...EMPTY_FILTERS, hide: FULL.hide, keep: { typal: ["typal-elf"] } }))
     .toBe("f:commander (mentions:artifacts or (theme:typal -otag:typal-elf))");

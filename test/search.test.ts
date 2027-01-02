@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "vitest";
 import { openDatabase } from "../server/db.ts";
 import { importCards } from "../server/import.ts";
-import { getCard, searchCards, suggestTags } from "../server/search.ts";
+import { getCard, searchCards, listTypes } from "../server/search.ts";
 import { GROUP_CARDS, release, temporaryFolder } from "./fixture.ts";
 
 let db: DatabaseSync;
@@ -175,7 +175,8 @@ test("uses the cheapest printing for the price", () => {
   expect(searchCards(db, { query: "!\"outlawed gem\"" }).cards[0]!.minEur).toBeNull();
 });
 
-test("suggests tags by name or alias", () => {
-  expect(suggestTags(db, "repeat").map((tag) => tag.slug)).toEqual(["draw-engine"]);
-  expect(suggestTags(db, "advantage")).toMatchObject([{ slug: "card-advantage", cards: 2 }]);
+test("lists the words of type lines, without those of tokens", () => {
+  expect(listTypes(db)).toEqual([
+    "Artifact", "Coward", "Creature", "Elf", "Equipment", "Instant", "Land", "Legendary", "Merfolk", "Noble",
+  ]);
 });

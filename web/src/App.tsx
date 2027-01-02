@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Status } from "../../shared/types.ts";
 import { getStatus, startUpdate } from "./api.ts";
 import { CardPage } from "./CardPage.tsx";
-import { ExplorePage } from "./ExplorePage.tsx";
-import { exploreUrl, followLink, useScrollPosition, useUrl } from "./router.ts";
+import { followLink, useScrollPosition, useUrl } from "./router.ts";
 import { SearchPage } from "./SearchPage.tsx";
 
 export function App() {
@@ -11,22 +10,17 @@ export function App() {
   const cardId = /^\/card\/([^/]+)$/.exec(url.pathname)?.[1];
   const { status, error, update } = useStatus();
 
-  const explorePath = /^\/explore(\/.*)?$/.exec(url.pathname);
-  const onSearch = !cardId && !explorePath;
+  const onSearch = !cardId;
 
   // The results stay loaded behind other pages, so going back shows them at once.
   const [searchParams, setSearchParams] = useState(onSearch ? url.searchParams.toString() : "");
   if (onSearch && url.searchParams.toString() !== searchParams) setSearchParams(url.searchParams.toString());
   useScrollPosition(onSearch, `search ${searchParams}`);
-  const query = (onSearch ? url.searchParams : new URLSearchParams(explorePath ? url.search : searchParams)).get("q") ?? "";
 
   return (
     <>
       <header className="site-header">
-        <nav aria-label="Main">
-          <a className="brand" href="/" onClick={followLink}>Magic Assistant</a>
-          <a href={exploreUrl(query)} onClick={followLink} aria-current={explorePath ? "page" : undefined}>Explore</a>
-        </nav>
+        <a className="brand" href="/" onClick={followLink}>Magic Assistant</a>
         {status?.ready && <DataStatus status={status} onUpdate={update} />}
       </header>
       <main>
@@ -35,10 +29,9 @@ export function App() {
         {status?.ready && (
           <>
             <div hidden={!onSearch}>
-              <SearchPage params={searchParams} dataDate={status.dataDate} totalCards={status.cards} />
+              <SearchPage params={searchParams} version={status.dataDate ?? ""} />
             </div>
-            {explorePath && <ExplorePage path={explorePath[1] ?? ""} query={query} version={status.dataDate ?? ""} />}
-            {cardId && <CardPage key={cardId} id={decodeURIComponent(cardId)} />}
+            {cardId && <CardPage key={cardId} id={decodeURIComponent(cardId)} searchParams={searchParams} />}
           </>
         )}
       </main>

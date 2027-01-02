@@ -1,8 +1,7 @@
 # Magic Assistant
 
-A search site for Magic: The Gathering cards that runs on your own computer. It uses the search syntax you may know
-from [Scryfall](https://scryfall.com) and keeps the whole card library in a local database, so searches don't need the
-internet.
+A search site for Magic: The Gathering cards that runs on your own computer. You choose filters, and the
+results follow at once. The whole card library is in a local database, so searches don't need the internet.
 
 ## Start
 
@@ -18,26 +17,20 @@ or `npm run update-cards`, to get new cards and prices.
 
 ## Search
 
-Open **Filters** to build a search, or type one:
+Choose filters next to the results. Every change applies at once, and the address keeps your filters, so you can
+bookmark a search.
 
-```
-f:commander mv<=2 (t:artifact or t:creature) -t:equipment r:mythic otag:draw-engine
-```
+**What the card does** opens the tag explorer. Pick a goal, such as "Draw more cards", look at example cards, and go from
+broad to more specific kinds until one fits. **Choose** adds it to your filters. You can choose one at a time. The kinds
+are tags from the Scryfall community.
 
-**Explore** helps if you don't know what to look for. Pick a goal, such as "Draw more cards", see example cards, and add
-or exclude kinds of cards from your search.
+**Leave out** hides cards that rely on a theme you don't play, such as artifacts or creature types. It combines the
+community's tags with our own rules in `server/themes.ts`, so it can be wrong about a card. The results say how many
+cards were left out and can show them.
 
-**Syntax** on the site lists the most useful filters. `otag:` finds cards by what they do, using tags from the Scryfall
-community.
-
-**Leave out** in Filters hides cards that rely on a theme you don't play, such as artifacts or creature types. In a
-query, `-theme:typal` leaves out cards that rely on creature types, and `-mentions:typal` leaves out every card that
-mentions them. This isn't part of Scryfall's syntax. It combines the community's tags with our own rules in
-`server/themes.ts`, so it can be wrong about a card. The results say how many cards were left out and can show them.
-
-Not supported yet: some of Scryfall's rarer `is:` filters, art tags (`atag:`), and searching printed text in other
-languages. The site tells you when it doesn't know a filter. Comparisons such as `pow>tou` look at one side of a
-two-sided card at a time.
+Behind the filters, the server understands most of [Scryfall's search syntax](https://scryfall.com/docs/syntax), such as
+`f:commander mv<=2 otag:draw-engine`. The website writes these queries for you and never shows them. To add a filter to
+the site, see `web/src/filters.ts`. `-theme:typal` and `-mentions:typal` are our own additions.
 
 ## Development
 
@@ -53,7 +46,7 @@ two-sided card at a time.
 - `server/model.ts` is our own card format. `server/sources/` translates a data source into it. To add another source,
   implement `CardSource`; nothing else depends on Scryfall's format, except the request headers for images.
 - `server/query/` turns a query into SQL.
-- `server/goals.ts` holds the goals on the Explore page and the plain names of their tags.
+- `server/goals.ts` holds the goals in the tag explorer and the plain names of their tags.
 - `web/` is the React website.
 - `data/` holds the database and downloaded images. You can delete it at any time.
 

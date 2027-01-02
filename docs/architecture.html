@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Magic Assistant architecture</title>
-<meta name="claude:search" content="Architecture overview of Magic Assistant, a local search site for Magic: The Gathering cards. An interactive system map shows how a search, an Explore page, an image and a card update travel through the code. Below it: one query step by step, every source file, the database tables, design rules and where new features go. Also a codebase guide or developer onboarding page.">
+<meta name="claude:search" content="Architecture overview of Magic Assistant, a local search site for Magic: The Gathering cards. An interactive system map shows how a search, the tag explorer, an image and a card update travel through the code. Below it: one query step by step, every source file, the database tables, design rules and where new features go. Also a codebase guide or developer onboarding page.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
@@ -74,20 +74,20 @@ td code{white-space:nowrap}
 -->
 <script type="application/json" id="data">
 {
-  "asOf": { "commit": "51e6339", "date": "28 December 2026" },
+  "asOf": { "commit": "1de007d", "date": "30 December 2026" },
   "flows": [
     { "id": "search", "title": "Search", "steps": [
-      { "edge": "search-page>api", "text": "You type a query or use the filter form. The form only writes a query, so both ways are the same from here on." },
+      { "edge": "search-page>api", "text": "You change a filter. filters.ts turns all filters into one query, which the page never shows." },
       { "edge": "api>app", "text": "The browser asks the local server for /api/search." },
       { "edge": "app>search", "text": "The server passes the request to the search module." },
       { "edge": "search>query", "text": "The query is read into a tree, then turned into an SQL condition." },
       { "edge": "search>db", "text": "SQLite finds the matching cards and picks the best printing of each. You get 60 cards per page." }
     ] },
-    { "id": "explore", "title": "Explore", "steps": [
+    { "id": "explore", "title": "Explore tags", "steps": [
       { "edge": "explore-page>api", "text": "You pick a goal, such as “Draw more cards”. Goals are a list we wrote ourselves." },
       { "edge": "api>app", "text": "The browser asks for /api/explore/goal/draw." },
       { "edge": "app>explore", "text": "The server looks up which community tags belong to that goal." },
-      { "edge": "explore>db", "text": "It reads those tags and their popular example cards. Adding a tag changes your query, which leads back to Search." }
+      { "edge": "explore>db", "text": "It reads those tags and their popular example cards. Choosing a tag adds it to your filters, which leads back to Search." }
     ] },
     { "id": "image", "title": "Show an image", "steps": [
       { "edge": "card-page>api", "text": "A page shows a card. The image address points to our own server, not to Scryfall." },
@@ -121,14 +121,12 @@ td code{white-space:nowrap}
     { "title": "Website", "about": "React, running in your browser. It knows our API and nothing about the database.", "files": {
       "web/src/main.tsx": "Starts the website.",
       "web/src/App.tsx": "The frame around every page: navigation, data status and the first download.",
-      "web/src/SearchPage.tsx": "Search box, results and sorting.",
-      "web/src/FilterPanel.tsx": "The filter form, including “Leave out”.",
-      "web/src/ExplorePage.tsx": "Goals, tags and adding them to a query.",
+      "web/src/SearchPage.tsx": "The main page: filters, results and sorting.",
+      "web/src/FilterPanel.tsx": "All filters, including “Leave out”. Every change applies at once.",
+      "web/src/TagExplorer.tsx": "Browsing goals and tags until one is chosen, and showing the chosen tag.",
       "web/src/CardPage.tsx": "One card with its printings, prices, rulings and tags.",
       "web/src/CardImage.tsx": "Shows a card image.",
-      "web/src/SyntaxHelp.tsx": "The list of useful filters.",
-      "web/src/filters.ts": "Turns the filter form into a query.",
-      "web/src/query.ts": "Adds or removes one filter in an existing query.",
+      "web/src/filters.ts": "Keeps the filters in the address and turns them into a query.",
       "web/src/router.ts": "Page addresses, the back button and scroll positions.",
       "web/src/api.ts": "The only place that calls the server.",
       "web/src/styles.css": "All styles."
@@ -137,7 +135,7 @@ td code{white-space:nowrap}
       "server/main.ts": "Starts the server, and the first download if there are no cards.",
       "server/app.ts": "All API addresses, and the check that blocks other websites.",
       "server/search.ts": "Runs searches, sorts results and loads one card.",
-      "server/explore.ts": "Builds the Explore pages from goals and tags.",
+      "server/explore.ts": "Builds the pages of the tag explorer from goals and tags.",
       "server/goals.ts": "The goals and the plain names of tags. Content, not logic.",
       "server/images.ts": "Downloads each image once and keeps it.",
       "shared/types.ts": "What the server sends and the website expects."
@@ -176,13 +174,13 @@ td code{white-space:nowrap}
   ],
   "rules": [
     { "title": "One file knows Scryfall’s format", "text": "Everything else uses our own card format. A second source, such as MTGJSON, would be one new file. Only the headers for image downloads still come from the Scryfall file." },
-    { "title": "The query is the single truth", "text": "Filters, Explore and the search box all read and write the same query text. It is also in the address bar, so every search can be bookmarked." },
+    { "title": "The address holds the filters", "text": "The filter panel and the tag explorer both read and change the address, so every search can be bookmarked. The query is worked out from it and stays hidden." },
     { "title": "The card database is disposable", "text": "Each update replaces it. Anything personal, such as a collection, needs its own file." },
     { "title": "Slow work happens during the update", "text": "Broader tags, themes and lowest prices are worked out once, so a search only has to look them up." }
   ],
   "grow": [
-    { "title": "A new search filter", "files": ["server/query/compile.ts"], "text": "If the data isn’t stored yet, also change the model, source, import and tables, and raise the table version." },
-    { "title": "A new Explore goal", "files": ["server/goals.ts"], "text": "Add a title, a description and tags. Nothing else changes." },
+    { "title": "A new search filter", "files": ["web/src/filters.ts", "web/src/FilterPanel.tsx", "server/query/compile.ts"], "text": "Add it to the panel and turn it into a query. The server already knows many filters that the panel doesn’t offer. If the data isn’t stored yet, also change the model, source, import and tables, and raise the table version." },
+    { "title": "A new goal in the tag explorer", "files": ["server/goals.ts"], "text": "Add a title, a description and tags. Nothing else changes." },
     { "title": "A new “Leave out” theme", "files": ["server/themes.ts"], "text": "Add its tags and, if needed, a text rule. Raise the table version, because themes are stored during the update." },
     { "title": "Printing filters", "status": "Idea", "files": ["server/query/compile.ts", "server/search.ts"], "text": "Border, frame and prices are already stored for each printing. Mostly new filters and a sort order." },
     { "title": "Agent search", "status": "Idea", "files": ["server/app.ts"], "text": "A new module could turn a sentence into queries and run the existing search. The language model would be the first outside service needed while searching." },
@@ -191,14 +189,15 @@ td code{white-space:nowrap}
   "limits": [
     { "title": "The table version is raised by hand", "text": "If someone changes a table or a theme rule and forgets SCHEMA_VERSION in db.ts, existing databases keep the old content until Scryfall publishes new data." },
     { "title": "It is built for one person", "text": "Searches run one at a time and there are no accounts. Publishing the site needs a decision on both, and on who may start an update." },
-    { "title": "The website has few tests", "text": "The query helpers are tested, but no test opens the pages in a browser." },
+    { "title": "The website has few tests", "text": "The filters are tested, but no test opens the pages in a browser." },
     { "title": "Small helpers sit in odd places", "text": "The query code borrows functions from import.ts and db.ts. It works, but text.ts would be a clearer home." }
   ],
   "history": [
     { "pr": 1, "title": "Local card search", "text": "The server, the database, the query language and the search page." },
     { "pr": 2, "title": "Explore", "text": "Goals and the tag tree." },
     { "pr": 4, "title": "Leave out", "text": "Themes, worked out during the update." },
-    { "pr": 5, "title": "Land groups and deck-building filters", "text": "Nicknames in their own file, and whole-word card types." }
+    { "pr": 5, "title": "Land groups and deck-building filters", "text": "Nicknames in their own file, and whole-word card types." },
+    { "pr": 7, "title": "Filters first", "text": "Filters replace the search box, and the tag explorer moves into them." }
   ]
 }
 </script>
@@ -268,7 +267,7 @@ $('stamp').innerHTML = `Describes the code of ${esc(data.asOf.date)}, version <a
 const zones = [['In your browser', 8, 112], ['Server: answers you', 144, 120], ['On your disk, in data/', 288, 62], ['Server: updates the cards', 374, 84]];
 const nodes = {
   'app-page': ['Update button', 44, 34, 148, 28, 'website'], 'search-page': ['Search page', 212, 34, 148, 28, 'website'],
-  'explore-page': ['Explore page', 380, 34, 148, 28, 'website'], 'card-page': ['Card page', 548, 34, 148, 28, 'website'],
+  'explore-page': ['Tag explorer', 380, 34, 148, 28, 'website'], 'card-page': ['Card page', 548, 34, 148, 28, 'website'],
   api: ['api.ts', 44, 82, 652, 26, 'website'], app: ['app.ts', 44, 168, 652, 26, 'server'],
   query: ['query/', 44, 218, 148, 32, 'query-language'], search: ['search.ts', 212, 218, 148, 32, 'server'],
   explore: ['explore.ts', 380, 218, 148, 32, 'server'], images: ['images.ts', 548, 218, 148, 32, 'server'],
@@ -315,7 +314,7 @@ draw(data.flows[0]);
 
 const { query } = data;
 $('trace').innerHTML = [
-  ['You type', `<pre>${esc(query.text)}</pre>`],
+  ['filters.ts writes the query', `<pre>${esc(query.text)}</pre>`],
   ['parse.ts reads it into a tree', `<pre>${esc(query.tree)}</pre>`],
   ['compile.ts turns the tree into SQL, shortened here', `<pre>${esc(query.sql)}</pre><p class="soft" style="margin-top:10px">Your words are passed separately as values, so a query can’t change the SQL itself.</p>`],
   ['search.ts runs it', `<p class="big">${esc(query.count)}</p><p class="soft" style="margin-top:12px">${esc(query.note)}</p>`],

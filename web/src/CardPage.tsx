@@ -7,7 +7,7 @@ import { exploreUrl, followLink, useScrollPosition } from "./router.ts";
 const FORMATS = ["commander", "standard", "pioneer", "modern", "legacy", "vintage", "pauper", "brawl"];
 const STATUS_LABELS: Record<string, string> = { legal: "Legal", banned: "Banned", restricted: "Restricted" };
 
-export function CardPage({ id }: { id: string }) {
+export function CardPage({ id, searchParams }: { id: string; searchParams: string }) {
   const [card, setCard] = useState<CardDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [printId, setPrintId] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export function CardPage({ id }: { id: string }) {
             <h2>What it does</h2>
             <div className="tags">
               {card.tags.map((tag) => (
-                <a key={tag.slug} className="tag" href={exploreUrl("", `/tag/${tag.slug}`)} onClick={followLink}>{tag.label}</a>
+                <a key={tag.slug} className="tag" href={exploreUrl(searchParams, `tag/${tag.slug}`)} onClick={followLink}>{tag.label}</a>
               ))}
             </div>
           </section>

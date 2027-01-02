@@ -3,6 +3,7 @@ import type {
   CardDetail, CardFace, CardSummary, SearchResponse, SortDirection, SortKey, TypeWord,
 } from "../shared/types.ts";
 import { RARITIES, type SourceFace } from "./model.ts";
+import { COMMANDER_CARDS } from "./db.ts";
 import { compileQuery } from "./query/compile.ts";
 
 export const PAGE_SIZE = 60;
@@ -103,16 +104,11 @@ export function getCard(db: DatabaseSync, cardId: string): CardDetail | null {
   };
 }
 
-/**
- * Every word in the type lines of playable cards. Subtypes come after the dash, as in "Artifact — Equipment".
- * The counts include joke cards, as a search does, but words that only joke cards use are left out.
- */
+/** Every word in the type lines of Commander cards. Subtypes come after the dash, as in "Artifact — Equipment". */
 export function listTypes(db: DatabaseSync): TypeWord[] {
   const words = new Map<string, TypeWord>();
-  const playable = new Set<string>();
-  const lines = db.prepare(`SELECT type_line, COUNT(*) AS cards, MAX(id IN (SELECT card FROM legalities)) AS playable
-    FROM cards WHERE id IN (SELECT card FROM prints WHERE extra = 0) GROUP BY type_line ORDER BY playable DESC`).all();
-  for (const { type_line: line, cards, playable: isPlayable } of lines) {
+  const lines = db.prepare(`SELECT type_line, COUNT(*) AS cards FROM cards WHERE id IN (${COMMANDER_CARDS}) GROUP BY type_line`).all();
+  for (const { type_line: line, cards } of lines) {
     const counted = new Set<string>();
     for (const face of String(line).split(" // ")) {
       face.split(" — ").forEach((part, index) => {
@@ -122,12 +118,11 @@ export function listTypes(db: DatabaseSync): TypeWord[] {
           if (!counted.has(name)) word.cards += Number(cards);
           counted.add(name);
           words.set(name, word);
-          if (isPlayable) playable.add(name);
         }
       });
     }
   }
-  return [...words.values()].filter((word) => playable.has(word.name)).sort((a, b) => a.name.localeCompare(b.name));
+  return [...words.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function imageUrl(db: DatabaseSync, printId: string, side: "front" | "back", size: "grid" | "large"): string | null {

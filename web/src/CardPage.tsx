@@ -4,8 +4,7 @@ import { getCard } from "./api.ts";
 import { CardImage, formatEur } from "./CardImage.tsx";
 import { exploreUrl, followLink, useScrollPosition } from "./router.ts";
 
-const FORMATS = ["commander", "standard", "pioneer", "modern", "legacy", "vintage", "pauper", "brawl"];
-const STATUS_LABELS: Record<string, string> = { legal: "Legal", banned: "Banned", restricted: "Restricted" };
+const LEGALITY: Record<string, string> = { legal: "Legal in Commander.", banned: "Banned in Commander." };
 
 export function CardPage({ id, searchParams }: { id: string; searchParams: string }) {
   const [card, setCard] = useState<CardDetail | null>(null);
@@ -73,18 +72,9 @@ export function CardPage({ id, searchParams }: { id: string; searchParams: strin
         )}
 
         <section>
-          <h2>Legal in</h2>
-          <dl className="legalities">
-            {FORMATS.map((format) => {
-              const status = card.legalities[format];
-              return (
-                <div key={format} className={status ?? "not-legal"}>
-                  <dt>{format}</dt><dd>{status ? STATUS_LABELS[status] : "Not legal"}</dd>
-                </div>
-              );
-            })}
-          </dl>
-          {card.edhrecRank && <p>Number {card.edhrecRank.toLocaleString("en")} in Commander popularity on EDHREC.</p>}
+          <h2>Commander</h2>
+          <p>{LEGALITY[card.legalities.commander ?? ""] ?? "Not legal in Commander."}</p>
+          {card.edhrecRank && <p>Number {card.edhrecRank.toLocaleString("en")} in popularity on EDHREC.</p>}
         </section>
 
         <Printings printings={card.printings} selected={printId} onSelect={setPrintId} />

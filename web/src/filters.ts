@@ -19,7 +19,6 @@ export interface Filters {
   /** Only cards that can be a commander. */
   commander: boolean;
   rarities: string[];
-  format: string;
   mvMin: string;
   mvMax: string;
   maxEur: string;
@@ -33,10 +32,10 @@ export interface Filters {
 
 export const EMPTY_FILTERS: Filters = {
   name: "", text: "", typeConditions: [], identity: [], commander: false, rarities: [],
-  format: "", mvMin: "", mvMax: "", maxEur: "", tag: "", hide: {}, keep: {},
+  mvMin: "", mvMax: "", maxEur: "", tag: "", hide: {}, keep: {},
 };
 
-const TEXTS = { name: "name", text: "text", format: "format", mvMin: "mv-min", mvMax: "mv-max", maxEur: "max-eur", tag: "tag" } as const;
+const TEXTS = { name: "name", text: "text", mvMin: "mv-min", mvMax: "mv-max", maxEur: "max-eur", tag: "tag" } as const;
 const LISTS = { identity: "colors", rarities: "rarity" } as const;
 const entries = <T extends object>(object: T) => Object.entries(object) as [keyof T, string][];
 
@@ -111,8 +110,9 @@ function withoutThemes(filters: Filters) {
     : [amount("mv>=", filters.mvMin), amount("mv<=", filters.mvMax)];
   const text = words(filters.text).join(" ");
   return [
+    // The site is for Commander, so other cards never show up.
+    "f:commander",
     ...words(filters.name).map((word) => `name:${quote(word)}`),
-    filters.format && `f:${quote(filters.format)}`,
     filters.identity.length && `id:${quote(filters.identity.join(""))}`,
     filters.commander && "is:commander",
     ...mv,

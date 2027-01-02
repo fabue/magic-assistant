@@ -7,7 +7,6 @@ import { SelectedTag } from "./TagExplorer.tsx";
 import { TypeConditions } from "./TypeConditions.tsx";
 
 const RARITIES = ["common", "uncommon", "rare", "mythic"];
-const FORMATS = ["commander", "standard", "pioneer", "modern", "legacy", "vintage", "pauper", "brawl"];
 const COLORS: [string, string][] = [["w", "White"], ["u", "Blue"], ["b", "Black"], ["r", "Red"], ["g", "Green"]];
 
 const capitalize = (word: string) => word[0]!.toUpperCase() + word.slice(1);
@@ -51,12 +50,6 @@ export function FilterPanel({ filters, params, version, total, onChange, onClear
       <label className="choice">
         <input type="checkbox" checked={filters.commander} onChange={() => onChange({ commander: !filters.commander })} />
         Can be your commander
-      </label>
-      <label className="field">Legal in
-        <select value={filters.format} onChange={(event) => onChange({ format: event.target.value })}>
-          <option value="">Any format</option>
-          {FORMATS.map((format) => <option key={format} value={format}>{capitalize(format)}</option>)}
-        </select>
       </label>
       <div className="field-row">
         <label className="field">Mana value from<TextInput {...text("mvMin")} type="number" min="0" /></label>

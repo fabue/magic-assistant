@@ -77,7 +77,7 @@ td code{white-space:nowrap}
   "asOf": { "commit": "be57cd3", "date": "2 January 2027" },
   "flows": [
     { "id": "search", "title": "Search", "steps": [
-      { "edge": "search-page>api", "text": "You change a filter. filters.ts turns all filters into one query, which the page never shows." },
+      { "edge": "search-page>api", "text": "You change a filter. filters.ts turns all filters into one query, which the page never shows. It always asks for Commander-legal cards." },
       { "edge": "api>app", "text": "The browser asks the local server for /api/search." },
       { "edge": "app>search", "text": "The server passes the request to the search module." },
       { "edge": "search>query", "text": "The query is read into a tree, then turned into an SQL condition." },
@@ -166,7 +166,7 @@ td code{white-space:nowrap}
     { "name": "cards", "rows": 39415, "about": "One row per card: name, text, colours, power. The same for every printing." },
     { "name": "prints", "rows": 120323, "about": "One row per printing: set, rarity, artist, prices, image addresses." },
     { "name": "legalities", "rows": 378232, "about": "In which formats a card is legal, restricted or banned." },
-    { "name": "tags", "rows": 4613, "about": "Community tags, with popular example cards." },
+    { "name": "tags", "rows": 4613, "about": "Community tags, with popular example cards and the number of Commander cards." },
     { "name": "tag_parents", "rows": 4666, "about": "Which tag belongs to which broader tag." },
     { "name": "tag_names", "rows": 5494, "about": "Every name that finds a tag, including aliases." },
     { "name": "card_tags", "rows": 447150, "about": "Which card has which tag, including the broader ones." },
@@ -200,7 +200,7 @@ td code{white-space:nowrap}
     { "pr": 4, "title": "Leave out", "text": "Themes, worked out during the update." },
     { "pr": 5, "title": "Land groups and deck-building filters", "text": "Nicknames in their own file, and whole-word card types." },
     { "pr": 7, "title": "Filters first", "text": "Filters replace the search box, and the tag explorer moves into them." },
-    { "pr": 8, "title": "Type conditions", "text": "Types and subtypes are combined with “or”, “and” and “not”. “Leave out” is now called “Hide synergies”." }
+    { "pr": 8, "title": "Type conditions", "text": "Types and subtypes are combined with “or”, “and” and “not”. “Leave out” is now called “Hide synergies”, and the site only shows Commander cards." }
   ]
 }
 </script>

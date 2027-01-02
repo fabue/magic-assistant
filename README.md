@@ -1,7 +1,8 @@
 # Magic Assistant
 
-A search site for Magic: The Gathering cards that runs on your own computer. You choose filters, and the
-results follow at once. The whole card library is in a local database, so searches don't need the internet.
+A search site for Magic: The Gathering cards, made for the Commander format. It runs on your own computer. You choose
+filters, and the results follow at once. The whole card library is in a local database, so searches don't need the
+internet.
 
 ## Start
 
@@ -18,7 +19,7 @@ or `npm run update-cards`, to get new cards and prices.
 ## Search
 
 Choose filters next to the results. Every change applies at once, and the address keeps your filters, so you can
-bookmark a search.
+bookmark a search. The site only finds cards that are legal in Commander.
 
 **Card types** takes one or more conditions, and a card has to meet all of them. Each condition combines types and
 subtypes with "or" or "and", and can be turned around, such as "Artifact or Enchantment" and "Neither Equipment nor

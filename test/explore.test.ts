@@ -6,7 +6,7 @@ import { exploreGoal, exploreGoals, exploreTag } from "../server/explore.ts";
 import { GOALS, PLAIN_TAGS } from "../server/goals.ts";
 import { importCards } from "../server/import.ts";
 import { CardStore } from "../server/store.ts";
-import { release, source, temporaryFolder } from "./fixture.ts";
+import { release, source, tag, temporaryFolder } from "./fixture.ts";
 
 let db: DatabaseSync;
 beforeAll(async () => {
@@ -33,6 +33,14 @@ test("tags lead up and down the tree", () => {
   expect(child.broader).toEqual([{ slug: "card-advantage", label: "card advantage" }]);
   expect(child.goals).toEqual([{ id: "draw", title: "Draw more cards" }]);
   expect(exploreTag(db, "nope")).toBeNull();
+});
+
+test("tags only count and show Commander cards", async () => {
+  const path = join(temporaryFolder(), "cards.db");
+  await importCards(path, release(undefined, undefined, [tag("ramp", ["scribe", "outlaw", "token"]), tag("gems", ["outlaw"])]));
+  const other = openDatabase(path);
+  expect(exploreTag(other, "ramp")).toMatchObject({ cards: 1, examples: [{ id: "scribe" }] });
+  expect(exploreTag(other, "gems")).toBeNull();
 });
 
 test("every tag of a goal has a plain name", () => {

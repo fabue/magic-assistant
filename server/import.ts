@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { colorMask } from "./colors.ts";
-import { createDatabase, INDEXES, SCHEMA_VERSION } from "./db.ts";
+import { COMMANDER_CARDS, createDatabase, INDEXES, SCHEMA_VERSION } from "./db.ts";
 import { RARITIES, type CardRelease, type SourcePrinting, type SourceTag } from "./model.ts";
 import { importThemes } from "./themes.ts";
 import { normalizeName, normalizeText, withoutReminders } from "./text.ts";
@@ -125,10 +125,13 @@ export async function importCards(
     db.exec(INDEXES);
     db.exec(`UPDATE cards SET min_eur = (
       SELECT MIN(MIN(COALESCE(eur, eur_foil), COALESCE(eur_foil, eur))) FROM prints WHERE card = cards.id)`);
+    db.exec(`CREATE TEMP TABLE commander_cards AS ${COMMANDER_CARDS}`);
+    // The tag explorer should count and show what a search can find.
+    db.exec("UPDATE tags SET cards = (SELECT COUNT(*) FROM card_tags WHERE tag = tags.id AND card IN (SELECT card FROM commander_cards))");
     db.exec(`UPDATE tags SET examples = (SELECT json_group_array(card) FROM (
       SELECT card FROM card_tags JOIN cards c ON c.id = card
       WHERE tag = tags.id AND c.edhrec_rank IS NOT NULL
-        AND EXISTS (SELECT 1 FROM prints WHERE prints.card = c.id AND extra = 0)
+        AND c.id IN (SELECT card FROM commander_cards)
       ORDER BY c.edhrec_rank LIMIT 24))`);
     const insertMeta = insertInto(db, "meta", ["key", "value"]);
     insertMeta.run("schema_version", SCHEMA_VERSION);
